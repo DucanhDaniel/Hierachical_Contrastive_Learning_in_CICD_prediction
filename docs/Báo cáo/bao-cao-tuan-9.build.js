@@ -91,6 +91,7 @@ const body = [
   B("**Truy vết đến mức code (mục 7):** em giao cho agent lập trình (Claude Code) tự đọc code của repo để tìm file gây lỗi, thử trên 60 lần chạy và 3 cách đưa đầu vào. Trên 41 lần chạy có bản sửa thật, agent đặt file đã sửa vào 3 file đầu ở mọi lần chạy (cách khớp tên file trong log được 70%). LLM chấm nguyên nhân đúng 95% khi agent nhận đoạn trích và loại lỗi, có quyền tự mở log đầy đủ, so với 82% khi chỉ có đoạn trích. Mỗi lượt dùng trung bình khoảng 117 nghìn token đầu vào (84% đọc lại từ bộ nhớ đệm), 1,9 nghìn token đầu ra, 9 bước, tương đương 0,21 USD theo bảng giá API."),
   B("**Dòng nguyên nhân (mục 7.7):** em thêm vào mô hình phân loại một đầu ra chấm điểm từng dòng log. Đầu ra này đưa dòng nguyên nhân lên đầu ở 85% lần chạy (90% với lỗi test, so với 4% của phần chú ý cũ), phân loại gần như giữ nguyên (Macro-F1 lá 0,755 so với 0,786, nằm gần mức dao động giữa các lần chạy). Khi agent chỉ nhận loại lỗi và 5 dòng này kèm vài dòng xung quanh (60 lần chạy), chọn file ngang log đầy đủ và token đầu vào giảm 16–21%, nhưng giải thích đúng hoàn toàn 46/60 so với 55/60, chưa đạt mức em đặt ra. Nguyên nhân chính là khối log mô hình đọc thường không chứa thông báo lỗi thật của lỗi test và lỗi thư viện."),
   B("**Kiểm tra trên benchmark ngoài (mục 7.8):** trên 45 lỗi Java của GHA-Bench và LogDx-CI, với đáp án là bản sửa thật, agent nhận loại lỗi và dòng nguyên nhân của mô hình giải thích đúng 39/45 so với 42/45 khi đọc log đầy đủ, chọn file kém 1 lỗi, nhưng token đầu vào giảm 39%. Dòng do mô hình chọn tốt hơn rõ so với cách lọc dòng có chữ error/fail (34/45)."),
+  B("**Cây nhãn và học tương phản (mục 9):** so với mô hình phẳng hoàn toàn (chỉ đoán 13 lá, không HCL), mô hình chính không chính xác hơn (lá 0,830 so với 0,841, chênh lệch nằm trong khoảng nhiễu); bỏ riêng HCL cũng không đổi. Cây nhãn giúp ở cách dùng kết quả: khi mô hình phân vân ở lá, gom lên tầng 1 vẫn đúng 72–80% so với 42–45% ở lá, đủ để giao đúng nhóm người."),
   B("**Bot trên pull request (mục 8):** mô hình và agent được đóng gói thành bot chạy trong GitHub Actions, tự bình luận nguyên nhân, cách sửa và người nên xử lý khi build của PR lỗi; với lỗi compile, quality, license, doc có thể mở PR sửa lỗi sau khi người có quyền duyệt. Tích hợp vào repo gồm 3 bước: thêm 2 secret, thêm 2 file workflow, cho phép Actions tạo PR."),
 
   H1("1. Ví dụ điển hình cho từng nhãn"),
@@ -564,8 +565,44 @@ const body = [
   B("**Không bắt buộc:** file `.github/ci-triage.json` để chọn ngôn ngữ bình luận (tiếng Việt hoặc tiếng Anh), bật hay tắt việc @nhắc tên người xử lý (mặc định tắt) và khai báo người phụ trách CI. File CODEOWNERS giúp bot chọn người xử lý chính xác hơn."),
   B("**Giới hạn:** với PR mở từ bản fork của repo, GitHub không cho workflow biết số PR, nên bot vẫn phân tích nhưng chỉ in kết quả ra log của workflow, không bình luận được. Bot hiện chạy đầy đủ với PR mở từ nhánh trong cùng repo."),
 
-  // ======================= 9. VIỆC TIẾP THEO =======================
-  H1("9. Việc tiếp theo"),
+  // ======================= 9. ABLATION CÂY NHÃN / HCL =======================
+  H1("9. Cây nhãn và học tương phản có giúp mô hình không"),
+  H2("9.1. Câu hỏi"),
+  P("Cô nhắc chung cho cả hai bạn: không nên làm phân cấp chỉ vì người khác làm, mà phải chỉ ra tình huống cụ thể phân cấp giúp được, và phải có mốc so với mô hình không phân cấp. Mô hình chính của em dùng cây nhãn ở hai chỗ: (1) ba đầu ra cho tầng 1, tầng 2 và lá, khi đoán thì chọn nhánh trước rồi mới chọn lá trong nhánh đó; (2) học tương phản theo cây (HCL): hai lần chạy cùng lá được kéo lại gần nhau, cùng nhánh được kéo gần ở mức nhẹ hơn. Em so ba mô hình, cùng đầu vào, cùng cấu hình và cùng seed:"),
+  B("**Mô hình chính:** cây nhãn + HCL."),
+  B("**Bỏ HCL:** giữ ba đầu ra theo cây, chỉ học bằng hàm mất mát phân loại thông thường (cross-entropy). Chạy từ tuần 8 trên 2 lần chia dữ liệu."),
+  B("**Phẳng hoàn toàn (mới):** chỉ một đầu ra cho 13 lá, không HCL, mô hình không biết gì về cây. Tầng 1, 2 suy ra từ lá dự đoán. Chạy trên 3 lần chia dữ liệu (33.929 lần chạy kiểm tra của 164 repo), khoảng 6 giờ GPU T4."),
+
+  H2("9.2. Kết quả phân loại"),
+  table(["So với mô hình chính", "Lá", "Tầng 2", "Tầng 1", "Giao đúng nhóm người*"], [
+    ["Bỏ HCL, log đầy đủ", "−0,005", "−0,007", "−0,002", "—"],
+    ["Bỏ HCL, che dòng bằng chứng", "+0,004", "−0,001", "+0,006", "—"],
+    ["Phẳng hoàn toàn, log đầy đủ", "+0,012 [−0,021; +0,042]", "+0,011 [−0,024; +0,046]", "+0,012 [−0,013; +0,042]", "96,2% so với 95,6%"],
+    ["Phẳng hoàn toàn, che dòng bằng chứng", "+0,028 [−0,003; +0,064]", "+0,024 [−0,008; +0,058]", "+0,011 [−0,025; +0,055]", "93,4% so với 92,0%"],
+  ], [30, 18, 18, 18, 16], { size: 18 }),
+  CAP("Bảng 25. Chênh lệch macro-F1 so với mô hình chính (số dương: mô hình bỏ bớt tốt hơn), trong ngoặc là khoảng tin cậy 95% khi lấy mẫu lại repo 1.000 lần. * Nhóm người mà bot dùng để giao việc (mục 8): lỗi Dự án, lỗi cấu hình CI, lỗi cần chạy lại."),
+  B("**Không thấy HCL hay ba đầu ra theo cây giúp tăng độ chính xác.** Bỏ HCL thì gần như không đổi. Bỏ hẳn cây thì không kém, thậm chí nhỉnh hơn một chút, nhưng mọi khoảng tin cậy đều chứa 0, nên chỉ kết luận được là không có khác biệt."),
+  B("**Theo từng lá (log đầy đủ):** mô hình phẳng hơn ở infra (+0,10), license (+0,05), buildconfig và dependency (+0,03); mô hình chính hơn ở crash, itestfailure và doc (khoảng +0,02 đến +0,03)."),
+  B("**Dòng log mô hình chú ý tới gần như giống nhau:** 80% lần chạy hai mô hình chọn cùng một dòng cao nhất. Ở lỗi test, cả hai đều chú ý vào dòng tổng kết (`Tests run: …`), vì dòng đó đủ để biết là lỗi test; dòng nguyên nhân (ngoại lệ, assert) do đầu ra riêng ở mục 7.7 chọn, đúng 90% ở lá testfailure so với 4% của phần chú ý."),
+
+  H2("9.3. Tình huống cây nhãn giúp được: khi mô hình phân vân ở lá"),
+  P("Cây nhãn vẫn có ích, nhưng ở cách dùng kết quả chứ không ở cách huấn luyện. Càng lên tầng thô, mô hình càng đúng và càng chắc:"),
+  table(["Mô hình chính, 5 lần chia, log đầy đủ", "Tỉ lệ đúng", "Độ chắc trung bình", "Chắc trên 90%"], [
+    ["Tầng 1 (2 lớp)", "95,9%", "0,99", "96%"],
+    ["Tầng 2 (5 lớp)", "92,2%", "0,96", "87%"],
+    ["Lá (13 lớp)", "90,3%", "0,93", "83%"],
+  ], [40, 20, 20, 20]),
+  CAP("Bảng 26. Độ đúng và độ chắc theo tầng trên 61.492 lần chạy kiểm tra."),
+  B("**Khi lá không chắc (xác suất cao nhất dưới 0,5), tầng 1 vẫn đúng gấp đôi:** với mô hình chính, lá đúng 45% nhưng tầng 1 đúng 72%; với mô hình phẳng (cộng xác suất các lá theo cây), lá đúng 42% còn tầng 1 đúng 80%. Nghĩa là ngay cả khi không biết đích xác loại lỗi, mô hình thường vẫn biết lỗi nằm ở code hay ở môi trường CI, và chừng đó đủ để bot giao đúng nhóm người."),
+  B("**Ví dụ:** 167 lần chạy lỗi dependency của home-assistant/android, mô hình chính chắc khoảng 93% đây là lỗi Dự án nhưng lá cao nhất chỉ khoảng 40%. Nếu chỉ lấy lá cao nhất (git, thuộc Môi trường CI) thì lỗi bị giao cho người sửa workflow; đi theo cây (chọn nhóm trước, rồi chọn lá trong nhóm) thì giữ được nhóm Dự án và giao cho người viết code."),
+  B("**Điều này không cần mô hình học theo cây:** mô hình phẳng cộng xác suất lá theo cây cũng có tính chất trên, thậm chí rõ hơn. Lợi ích nằm ở việc thiết kế cây nhãn sao cho mỗi nhóm gắn với một hành động (ai sửa, khi nào sửa)."),
+
+  H2("9.4. Hạn chế"),
+  B("Mô hình phẳng mới chạy 1 seed trên 3/5 lần chia dữ liệu; mô hình bỏ HCL chạy 2 lần chia. Em sẽ chạy nốt 2 lần chia còn lại (khoảng 4 giờ GPU) và so riêng trên 188 lần chạy người gán."),
+  B("Mô hình phẳng chưa có đầu ra dòng nguyên nhân (mục 7.7); đầu ra này không dùng cây nên có thể gắn vào mô hình phẳng như nhau."),
+
+  // ======================= 10. VIỆC TIẾP THEO =======================
+  H1("10. Việc tiếp theo"),
   N("Xin cô góp ý 30 ví dụ ở mục 1, nhất là các ví dụ ranh giới và việc đổi tên tầng 2 thành \"Cách xử lý\".", 2),
   N("Toàn vẹn dữ liệu: lưu thêm phiên bản máy chạy và mã commit của action từ log, để trả lời được lỗi môi trường có do đổi phiên bản không.", 2),
   N("Nhãn phụ \"có giao cho AI tự sửa được không\" (cô gợi ý ngày 05/11): em sẽ đề xuất tiêu chí trình cô trước khi gán.", 2),

@@ -8,7 +8,7 @@
   "enable_gpu": true,
   "enable_internet": true,
   "machine_shape": "NvidiaTeslaT4",
-  "dataset_sources": ["ducanhpham2k5/p3-log-data"],
+  "dataset_sources": ["ducanhpham2k5/p3-log-data", "ducanhpham2k5/p3-code"],
   "competition_sources": [],
   "kernel_sources": []
 }

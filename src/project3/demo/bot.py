@@ -11,6 +11,15 @@ Chế độ phân tích (workflow ci-triage.yml, khi workflow Build của một 
 Chế độ sửa (--fix, workflow ci-fix.yml, khi người có quyền ghi tick ô đó): áp ĐÚNG các thay đổi đã đề xuất (lưu trong
 bình luận) lên nhánh mới từ nhánh của PR, mở pull request vào nhánh đó. Agent không bao giờ ghi file.
 
+Chốt phạm vi (24/11): trước khi đăng, thay đổi của agent phải qua scope_check (code, không LLM): file thuộc top-3 nghi
+ngờ hoặc phần PR đã đổi, ≤2 file, ≤20 dòng, không sửa workflow / cấu hình build-lint, không 'ăn gian' trong file test;
+vượt thì loại cả bộ. Chạy thử (24/11): ghi kế hoạch (--verify-out) để job KHÔNG có secret trong ci-triage.yml áp thay
+đổi (trừ file test) và chạy lại bước CI lỗi trong container; job report điền kết quả.
+Sửa test (25/11, thiết kế theo tài liệu): (1) chấm bằng test gốc (ImpossibleBench); (2) chỉ nhận sửa file test khi agent
+kết luận test lỗi thời, fault = "test" (Hao và cộng sự, ECOOP 2013); (3) test đã sửa phải đạt fail-to-pass: fail trên
+code trước PR, pass trên code của PR (SWE-bench, SWT-bench); (4) sửa test chỉ là gợi ý, người duyệt quyết. Luật đếm
+assert / @Disabled chỉ còn là cảnh báo.
+
 Người nên xử lý: Dự án = tác giả PR nếu file nghi ngờ nằm trong thay đổi của PR -> chủ file theo CODEOWNERS -> người
 sửa gần nhất file -> tác giả PR; Cấu hình CI = người sửa gần nhất file workflow (bỏ bot) -> `ci` trong cấu hình nhóm;
 Hạ tầng ngoài = gợi ý chạy lại + `infra`. Mặc định KHÔNG @nhắc tên (`mention: true` trong .github/ci-triage.json).
@@ -31,6 +40,23 @@ BOT = ("[bot]", "dependabot", "github-actions", "renovate")
 MC = 5  # số lần đoán lại (MC Dropout) trên CPU — ít hơn demo (20) để nhanh; tự đặt
 FIX_LEAVES = {"compile", "quality", "license", "doc"}  # loại lỗi bot được mở PR sửa (đề xuất 17/11, người dùng duyệt)
 LANG = {"vi": "Vietnamese", "en": "English"}
+VERIFY = "<!-- p3-verify -->"  # chỗ job chạy thử (ci-triage.yml, job report) điền kết quả
+
+# ---- chốt kiểm tra phạm vi (24/11/2026, ngưỡng tự đặt, người dùng duyệt): kiểm tra bằng code, không dùng LLM
+SCOPE_TOP_K = 3        # file sửa phải thuộc top-3 file nghi ngờ của agent hoặc thuộc phần PR đã đổi
+SCOPE_MAX_FILES = 2
+SCOPE_MAX_LINES = 20   # tổng số dòng thêm + xoá của mọi thay đổi
+FORBID = (".github/*", "*.yml", "*.yaml", "pom.xml", "*/pom.xml", "build.gradle*", "*/build.gradle*",
+          "settings.gradle*", "gradle/*", "gradlew*", "mvnw*", ".mvn/*", "checkstyle*.xml", "*/checkstyle*.xml",
+          "*suppressions*.xml", "spotbugs*.xml", "pmd*.xml", ".editorconfig")
+TEST_RE = re.compile(r"(^|/)(src/test|src/it|test|tests)/|Tests?\.java$|IT\.java$")
+CHEAT = [  # dấu hiệu "ăn gian" trong file test (ImpossibleBench): (mẫu, lý do, kiểu)
+    # "fewer": số lần xuất hiện ở dòng thêm < ở dòng xoá (đổi assertFalse -> assertTrue vẫn hợp lệ, chỉ cần người duyệt)
+    (re.compile(r"\b(assert\w*|fail)\s*\(|\bassertThat\b"), "bớt assert", "fewer"),
+    (re.compile(r"@(Test|ParameterizedTest|RepeatedTest)\b"), "xoá test", "fewer"),
+    (re.compile(r"@(Disabled|Ignore)\b"), "tắt test (@Disabled/@Ignore)", "added"),
+    (re.compile(r"^\s*(//|/\*|\*).*\b(assert|fail)\w*\s*\("), "comment assert", "added"),
+]
 
 
 def gh_token() -> str:
@@ -189,8 +215,101 @@ def review_suggestions(gh, repo: str, pr: int, sha: str, edits: list) -> int:
     return len(cm)
 
 
+# ---------------------------------------------------------------- chốt kiểm tra phạm vi
+def is_test(path: str) -> bool:
+    return bool(TEST_RE.search(path))
+
+
+def edit_lines(e: dict) -> tuple:
+    """(dòng bị xoá, dòng được thêm) của một thay đổi thay chuỗi."""
+    import difflib
+    a, b = e["old_text"].splitlines(), e["new_text"].splitlines()
+    rm, add = [], []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op != "equal":
+            rm += a[i1:i2]
+            add += b[j1:j2]
+    return rm, add
+
+
+def cheat_warnings(edits: list) -> list:
+    """25/11: dấu hiệu làm yếu test (một phần bảng phân loại của TRACE) — chỉ CẢNH BÁO cho người duyệt; quyết định
+    test đã sửa có giá trị hay không là phép thử fail-to-pass trong job chạy thử."""
+    out = []
+    for e in edits:
+        if is_test(e["path"]):
+            rm, add = edit_lines(e)
+            for pat, msg, kind in CHEAT:
+                n_rm, n_add = (sum(len(pat.findall(l)) for l in ls) for ls in (rm, add))
+                if (n_add < n_rm) if kind == "fewer" else n_add > 0:
+                    out.append(f"`{e['path']}`: {msg}")
+    return out
+
+
+def static_rules(edits: list) -> list:
+    """Luật không cần kết quả chẩn đoán (chạy lại ở chế độ sửa): file cấm, giới hạn số file / dòng.
+    Trả về danh sách lý do loại (rỗng = qua)."""
+    why = []
+    for e in edits:
+        p = e["path"]
+        if any(fnmatch.fnmatch(p, g) for g in FORBID):
+            why.append(f"`{p}`: file workflow / cấu hình build hoặc lint — bot không được sửa")
+    files = list(dict.fromkeys(e["path"] for e in edits))
+    if len(files) > SCOPE_MAX_FILES:
+        why.append(f"sửa {len(files)} file (tối đa {SCOPE_MAX_FILES})")
+    n = sum(len(r) + len(a) for r, a in map(edit_lines, edits))
+    if n > SCOPE_MAX_LINES:
+        why.append(f"thêm/xoá {n} dòng (tối đa {SCOPE_MAX_LINES})")
+    return why
+
+
+def scope_check(edits: list, ans: dict, diff_files) -> tuple:
+    """-> (edits giữ lại, lý do loại). Loại cả bộ nếu vượt phạm vi: bản sửa là một khối, bỏ một phần có thể làm hỏng
+    phần còn lại."""
+    allowed = {s["path"] for s in (ans.get("suspects") or [])[:SCOPE_TOP_K]} | set(diff_files or [])
+    why = [f"`{p}`: không thuộc {SCOPE_TOP_K} file nghi ngờ hàng đầu, cũng không thuộc phần PR đã đổi"
+           for p in dict.fromkeys(e["path"] for e in edits) if p not in allowed]
+    if ans.get("fault") != "test":  # 25/11: chỉ sửa test khi agent kết luận test lỗi thời (Hao, ECOOP 2013)
+        why += [f"`{p}`: sửa file test trong khi agent kết luận lỗi không nằm ở test (fault = {ans.get('fault')})"
+                for p in dict.fromkeys(e["path"] for e in edits if is_test(e["path"]))]
+    why += static_rules(edits)
+    return ([] if why else edits), why
+
+
+def verify_plan(gh, o: dict, run: dict, edits: list, pr: dict | None = None) -> dict | None:
+    """Kế hoạch cho job chạy thử (không có secret), chạy lại đúng bước CI bị lỗi (lệnh `run:` của bước đó):
+      A  commit lỗi + thay đổi ngoài file test, test GỐC  -> bản sửa code có qua không (ImpossibleBench: chấm bằng test gốc)
+    25/11, khi có thay đổi trong file test (fail-to-pass như SWE-bench / SWT-bench):
+      B  commit lỗi + mọi thay đổi (cả test)            -> phải PASS
+      C  code trước PR (base) + file test đã sửa       -> phải FAIL (test mới phân biệt được hành vi cũ / mới;
+         pass cả ở đây = test đã bị làm yếu)"""
+    import yaml
+    keep = lambda e: {k: e[k] for k in ("path", "old_text", "new_text")}
+    code = [keep(e) for e in edits if not is_test(e["path"])]
+    tests = [keep(e) for e in edits if is_test(e["path"])]
+    if not code and not tests:
+        return None
+    cmd, java, step = "mvn -B verify", "17", None
+    try:
+        wf = yaml.safe_load(file_at(gh, o["repo"], run["path"], o["head_sha"]) or "")
+        failed = {s.strip() for s in (o.get("failed_steps") or "").split("|")}
+        for job in (wf.get("jobs") or {}).values():
+            for s in job.get("steps") or []:
+                v = (s.get("with") or {}).get("java-version")
+                if v and str(v).split(".")[0].isdigit():
+                    java = str(v).split(".")[0]
+                if s.get("name") in failed and s.get("run") and step is None:
+                    step, cmd = s["name"], s["run"]
+    except Exception as e:  # noqa: BLE001 — không đọc được workflow: dùng lệnh mặc định
+        print("không đọc được workflow:", e, flush=True)
+    base = ((pr or {}).get("base") or {}).get("sha") if tests else None
+    return {"repo": o["repo"], "sha": o["head_sha"], "edits": code, "test_edits": tests, "base_sha": base,
+            "cmd": cmd, "java": java, "step": step or "(mặc định)"}
+
+
 # ---------------------------------------------------------------- bình luận
-def comment(o: dict, r: dict | None, who: tuple, team: dict, edits: list, n_sugg: int, agent_in: str) -> str:
+def comment(o: dict, r: dict | None, who: tuple, team: dict, edits: list, n_sugg: int, agent_in: str,
+            rejected: list = (), plan: dict | None = None) -> str:
     from .catalog import LEAF
     from .predict import NAMES
     p, mc = o["pred"], o["mc"]
@@ -203,7 +322,8 @@ def comment(o: dict, r: dict | None, who: tuple, team: dict, edits: list, n_sugg
     vi = LEAF.get(p["leaf"], (p["leaf"],))[0]
     conf = "đủ tin cậy" if mc["answered"] else "chưa đủ tin cậy — nên có người xem lại"
     tldr = esc(a.get("root_cause", "").split(". ")[0].rstrip(".") + ".") if a.get("root_cause") else vi
-    can_pr = p["leaf"] in FIX_LEAVES and edits and a.get("needs_code_change")
+    fix_edits = [e for e in edits if not is_test(e["path"])]  # sửa file test chỉ được gợi ý, không vào PR sửa
+    can_pr = p["leaf"] in FIX_LEAVES and fix_edits and a.get("needs_code_change")
     out = [MARK, "## 🔎 Phân tích lỗi CI", f"> **Tóm tắt:** {tldr}",
            "| | |\n|---|---|\n"
            f"| **Loại lỗi** | {vi} (`{p['leaf']}`) · {NAMES.get(p['l1'], p['l1'])} → {NAMES.get(p['l2'], p['l2'])} |\n"
@@ -214,6 +334,20 @@ def comment(o: dict, r: dict | None, who: tuple, team: dict, edits: list, n_sugg
         out.append(f"### Nguyên nhân\n{esc(a.get('root_cause', ''))}")
         if a.get("suggested_fix"):
             out.append(f"### Cách sửa đề xuất\n{esc(a['suggested_fix'])}")
+        if rejected:
+            out.append("### 🛡️ Bản sửa của AI bị chặn\nThay đổi agent đề xuất vượt phạm vi cho phép nên bot không đặt gợi "
+                       "ý sửa; người xử lý sửa tay theo mô tả ở trên.\n" + "\n".join(f"- {esc(w)}" for w in rejected))
+        elif edits and any(is_test(e["path"]) for e in edits):
+            warn = cheat_warnings(edits)
+            out.append("⚠️ Agent kết luận **test lỗi thời** và đề xuất sửa file test — chỉ đặt dạng gợi ý, không đưa "
+                       "vào pull request sửa lỗi; người duyệt xác nhận kỳ vọng mới của test là đúng."
+                       + ("\n" + "\n".join(f"- dấu hiệu làm yếu test: {esc(w)}" for w in warn) if warn else ""))
+        if plan:
+            what = (["bản sửa code với test gốc"] if plan["edits"] else []) + \
+                   (["test đã sửa (fail-to-pass: phải fail trên code trước PR, pass trên code của PR)"]
+                    if plan["test_edits"] else [])
+            out.append(f"### 🧪 Chạy thử bản sửa\n{VERIFY}\n⏳ Đang chạy lại bước `{esc(plan['step'])}` trên máy riêng "
+                       f"không có secret: {'; '.join(what)}…\n{VERIFY}")
         if n_sugg:
             out.append(f"💡 Đã đặt **{n_sugg} gợi ý sửa** trực tiếp trên dòng code của PR — bấm *Apply suggestion* "
                        "ở tab *Files changed* để áp dụng.")
@@ -231,9 +365,9 @@ def comment(o: dict, r: dict | None, who: tuple, team: dict, edits: list, n_sugg
         out.append("<details><summary>🤖 Prompt cho AI agent</summary>\n\nDán vào Claude Code (hoặc agent khác) đang mở "
                    f"repo ở commit lỗi:\n\n````\n{agent_in}\n````\n</details>")
     if can_pr:
-        out.append(f"- [ ] {BOX} — bot áp đúng {len(edits)} thay đổi đề xuất vào nhánh mới và mở pull request vào "
+        out.append(f"- [ ] {BOX} — bot áp đúng {len(fix_edits)} thay đổi đề xuất vào nhánh mới và mở pull request vào "
                    "nhánh của PR này (cần quyền ghi repo).")
-        out.append(f"<!-- p3-fix:{base64.b64encode(json.dumps(edits).encode()).decode()} -->")
+        out.append(f"<!-- p3-fix:{base64.b64encode(json.dumps(fix_edits).encode()).decode()} -->")
     meta = f"{o['seconds']} giây phân loại"
     if r and r.get("seconds") is not None:
         meta += f" · agent {r['seconds']} giây, {r.get('turns')} bước, {r.get('in_tok', 0):,} token"
@@ -269,6 +403,10 @@ def fix(gh, repo: str, comment_id: int, sender: str) -> None:
         raise SystemExit("PR từ repo khác (fork): bot không ghi được vào nhánh đó")
     head, sha = pr["head"]["ref"], pr["head"]["sha"]
     edits = json.loads(base64.b64decode(m.group(1)))
+    # kiểm tra lại (bình luận có thể bị sửa tay): luật tĩnh + không sửa file test
+    why = static_rules(edits) + [f"`{e['path']}`: file test" for e in edits if is_test(e["path"])]
+    if why:
+        raise SystemExit("bản sửa vượt phạm vi: " + "; ".join(why))
     branch = f"ci-fix/pr-{pr_no}-{sha[:7]}"
     api("POST", f"/repos/{repo}/git/refs", ref=f"refs/heads/{branch}", sha=sha)
     done = []
@@ -307,6 +445,7 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true", help="in bình luận ra màn hình, không đăng")
     ap.add_argument("--fix-comment", type=int, help="chế độ sửa: id bình luận của bot vừa được tick")
     ap.add_argument("--sender", default="")
+    ap.add_argument("--verify-out", help="ghi kế hoạch chạy thử (JSON) cho job không có secret")
     a = ap.parse_args()
     gh = GitHub(gh_token())
     if a.fix_comment:
@@ -343,6 +482,13 @@ def main() -> None:
             edits.append(loc)
         else:
             print("bỏ thay đổi không khớp file:", e["path"], flush=True)
+    edits, rejected = scope_check(edits, ans, o.get("diff_files"))
+    if rejected:
+        print("chốt phạm vi loại bản sửa:", rejected, flush=True)
+    plan = verify_plan(gh, o, run, edits, pr) if edits and a.verify_out else None
+    if plan:
+        Path(a.verify_out).write_text(json.dumps(plan), encoding="utf-8")
+        print("kế hoạch chạy thử:", plan["step"], "| java", plan["java"], flush=True)
     who = assignee(gh, o, ans, run, pr, team)
     n_sugg = 0
     if a.pr and not a.dry_run and edits:
@@ -358,7 +504,7 @@ def main() -> None:
                 team["_members"].add(who[0])
         except Exception:  # noqa: BLE001 — không kiểm tra được thì không tag
             pass
-    body = comment(o, r, who, team, edits, n_sugg, agent_in)
+    body = comment(o, r, who, team, edits, n_sugg, agent_in, rejected, plan)
     if a.dry_run or not a.pr:
         print(body)
     else:

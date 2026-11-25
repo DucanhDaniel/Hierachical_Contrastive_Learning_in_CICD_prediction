@@ -36,8 +36,11 @@ SCHEMA = {
             "type": "object",
             "properties": {"path": {"type": "string"}, "old_text": {"type": "string"}, "new_text": {"type": "string"}},
             "required": ["path", "old_text", "new_text"], "additionalProperties": False}},
+        # 25/11: lỗi do code hay do test lỗi thời (Hao và cộng sự, "Is This a Bug or an Obsolete Test?", ECOOP 2013);
+        # bot chỉ nhận thay đổi trong file test khi fault = "test" (kiểm chứng bằng fail-to-pass trong job chạy thử)
+        "fault": {"type": "string", "enum": ["code", "test", "none", "unclear"]},
     },
-    "required": ["needs_code_change", "suspects", "root_cause", "suggested_fix", "confidence", "edits"],
+    "required": ["needs_code_change", "suspects", "root_cause", "suggested_fix", "confidence", "edits", "fault"],
     "additionalProperties": False,
 }
 TASK = ("Read the failure description from standard input and investigate the repository in the current directory "
@@ -47,7 +50,10 @@ TASK = ("Read the failure description from standard input and investigate the re
         "what; include a short code snippet when it helps), or say why no code change is needed. In `edits`, give the "
         "smallest set of exact text replacements that implements the fix: `old_text` must be copied verbatim from the "
         "file at this commit (whole lines, including indentation) and appear exactly once in it; `new_text` replaces it. "
-        "Leave `edits` empty when no code change is needed or you are not confident.")
+        "Leave `edits` empty when no code change is needed or you are not confident. In `fault`, say where the defect "
+        "is: `code` (the code under test is wrong), `test` (the test is outdated or wrong with respect to the behaviour "
+        "the change intends), `none` (no repository change needed, e.g. infrastructure) or `unclear`. Edit test files "
+        "only when `fault` is `test`; never weaken, skip or delete a test to make it pass.")
 
 
 def claude_bin() -> str:
