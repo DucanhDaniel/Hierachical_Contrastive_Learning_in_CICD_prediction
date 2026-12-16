@@ -23,6 +23,7 @@ cùng lá 1, anh em SIB_W), `proxy` (+ contrastive theo nguyên mẫu phân cấ
   --save-model     lưu weight của epoch tốt nhất, chỉ phần không đóng băng (fp16): {out}.model_{variant}{seed}.pt; nạp lại
                    bằng LogNet(...).load_state_dict(torch.load(...), strict=False) (phần đóng băng lấy từ encoder gốc)
   --load-model P   nạp weight đã lưu (mẫu đường dẫn có {fold}, {seed}) thay cho train, rồi đánh giá như thường
+  --init-model P   nạp weight đã lưu rồi huấn luyện tiếp (học liên tục, model.stream)
   --mc T           MC Dropout: bật dropout lúc dự đoán, đoán lại T lần -> {out}.mc_{variant}{seed}.parquet (lá đa số,
                    tỉ lệ đồng thuận, entropy, mutual information) cho run `?` (--mc-ids) và --mc-sub run test có nhãn
   --views 2        mỗi run hai góc nhìn (giữ ngẫu nhiên --view-keep đoạn, che độc lập); CE học cả hai, soft/hcl thêm
@@ -252,6 +253,11 @@ def run_variant(fold: Fold, variant: str, seed: int, a, out_preds: list, unknown
         miss = net.load_state_dict({k: v.float() if v.is_floating_point() else v for k, v in sd.items()}, strict=False)
         assert not miss.unexpected_keys, miss.unexpected_keys
         best_state = {k: v.detach().to("cpu", copy=True) for k, v in net.state_dict().items()}
+    if getattr(a, "init_model", None) and not a.load_model:  # học tiếp từ weight có sẵn (model.stream, 03/12/2026)
+        sd = torch.load(a.init_model, map_location="cpu")
+        miss = net.load_state_dict({k: v.float() if v.is_floating_point() else v for k, v in sd.items()}, strict=False)
+        assert not miss.unexpected_keys, miss.unexpected_keys
+        print(f"  học tiếp từ {a.init_model}", flush=True)
     for ep in range(0 if a.load_model else a.epochs):
         net.train()
         for b in (sampler(rng, a.batch) if sampler else random_batches(rng, tr, a.batch)):
@@ -477,6 +483,7 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--unknown", type=Path, default=None, help="gói run `?` (model.pack --unknown): dự đoán run `?` của fold test")
     ap.add_argument("--load-model", default=None,
                     help="nạp weight đã lưu thay cho train; mẫu đường dẫn có {fold}, {seed} (vd. .../C_s0_fold{fold}.model_soft0.pt)")
+    ap.add_argument("--init-model", default=None, help="khởi tạo từ weight đã lưu (--save-model) rồi huấn luyện tiếp")
     ap.add_argument("--mc", type=int, default=0, help="MC Dropout: số lần đoán lại khi bật dropout (0 = tắt)")
     ap.add_argument("--mc-ids", default=None, help="JSON danh sách run_id `?` cần MC Dropout (mặc định mọi run `?` của fold)")
     ap.add_argument("--mc-sub", type=int, default=2000, help="số run tập test có nhãn quy tắc chạy MC Dropout (bản gốc + che)")

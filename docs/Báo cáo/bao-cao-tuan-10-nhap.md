@@ -45,12 +45,23 @@ Chấm: LLM chấm cả 4 bài của một lỗi trong cùng một lượt, th�
 - Kết luận: lỗi dễ (1 file, ngắn) thì chạy test không đáng chi phí; lỗi trải nhiều file thì chạy test tăng sửa đúng 13 → 17/17 với chi phí gần như bằng nhau.
 
 ## 3. Kiểm soát phạm vi sửa của bot
+
+![Kiến trúc bot](hinh/kien-truc-bot.png)
+
+*Hình 1. Kiến trúc. Phần có secret chỉ đọc code; code của PR chỉ chạy trong vùng nét đứt (không secret). ŷ: loại lỗi, c₁…c₅: 5 dòng log nguyên nhân, e: bản sửa, fault: agent kết luận lỗi ở code hay test.*
+
+![Thuật toán kiểm soát bản sửa](hinh/thuat-toan-chot.png)
+
+*Hình 2. Kiểm soát một bản sửa của agent: 3 chốt bằng code + 1 kết luận của agent; vi phạm ở bất kỳ chốt nào thì chặn cả bản sửa. Không chặn theo độ lớn.*
+
 | Lớp | Cách làm |
 |---|---|
 | Quyền | Agent chỉ đọc (Read, Grep, Glob), không tự commit |
-| Chốt phạm vi (code, không dùng LLM) | File sửa phải thuộc 3 file nghi ngờ hoặc phần PR đã đổi; ≤ 2 file, ≤ 20 dòng; cấm sửa workflow, cấu hình build/lint |
+| Chốt phạm vi (code, không dùng LLM) | File sửa phải thuộc 3 file nghi ngờ hoặc phần PR đã đổi; cấm sửa workflow, cấu hình build/lint; độ lớn (số file, số dòng) chỉ ghi ra cho người duyệt, không chặn |
 | Chạy thử | Job riêng không có secret, áp bản sửa (test giữ gốc), chạy lại bước CI lỗi trong container |
 | Người duyệt | Người dùng bấm *Apply suggestion* |
+
+**Chạy thử** (Hình 2, job không secret, chạy lại đúng lệnh của bước CI lỗi): phần sửa code được chấm bằng test gốc; phần sửa test phải pass trên code của PR và fail trên code trước PR (fail-to-pass); pass cả hai → test bị làm yếu. Lỗi hạ tầng: thử lại, không tính là fail. Ví dụ PR #8: test mới `assertTrue(isNumeric("123.334"))` pass trên code của PR, fail trên code cũ.
 
 **Sửa file test** (thiết kế theo tài liệu, thay cho luật đếm assert tự đặt):
 
@@ -68,8 +79,7 @@ Chấm: LLM chấm cả 4 bài của một lỗi trong cùng một lượt, th�
 
 - PR #6 (lỗi test): bot gợi ý hoàn tác đúng dòng, chạy thử pass 2.648 test trong 73 s.
 - PR #7 (bật luật Checkstyle mới): agent đề xuất nới luật trong `checkstyle.xml` → bị chặn, chuyển cho người.
-- Trên 80 bản sửa ở mục 2 (bộ thường): chặn nhầm 1 (bản sửa đúng nhưng dài 24 dòng).
-- Bộ khó: chặn 18/30 bản sửa đúng (chủ yếu do > 20 dòng hoặc > 2 file). Ngưỡng hiện tại chỉ hợp với lỗi nhỏ; lỗi lớn hơn bị chuyển cho người.
+- Bỏ ngưỡng chặn theo độ lớn (≤ 2 file, ≤ 20 dòng, tự đặt) vì chặn nhầm nhiều: bộ thường 1/80 bản sửa (đúng nhưng dài 24 dòng), bộ khó 18/30 bản sửa đúng. Không tìm thấy bài nào đặt ngưỡng kiểu này; bản sửa thật của dev (commit làm CI pass lại, ~26 nghìn run) chỉ 44% nằm trong ≤ 2 file.
 - Liên quan: AgentSpec (ICSE 2026) chặn hành động agent bằng luật; ImpossibleBench (ICLR 2026) đo agent sửa test để qua; Oukhay và cộng sự (MSR 2026): 22% thay đổi của agent bị hoàn tác do làm quá phạm vi, chỉ khuyên người tự soát. Chưa thấy bài nào lấy kết quả chẩn đoán lỗi CI làm phạm vi được sửa.
 
 ## 4. Hạn chế

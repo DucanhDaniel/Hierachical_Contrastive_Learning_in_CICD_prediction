@@ -12,8 +12,8 @@ Chế độ sửa (--fix, workflow ci-fix.yml, khi người có quyền ghi tick
 bình luận) lên nhánh mới từ nhánh của PR, mở pull request vào nhánh đó. Agent không bao giờ ghi file.
 
 Chốt phạm vi (24/11): trước khi đăng, thay đổi của agent phải qua scope_check (code, không LLM): file thuộc top-3 nghi
-ngờ hoặc phần PR đã đổi, ≤2 file, ≤20 dòng, không sửa workflow / cấu hình build-lint, không 'ăn gian' trong file test;
-vượt thì loại cả bộ. Chạy thử (24/11): ghi kế hoạch (--verify-out) để job KHÔNG có secret trong ci-triage.yml áp thay
+ngờ hoặc phần PR đã đổi, không sửa workflow / cấu hình build-lint; vượt thì loại cả bộ. (26/11: bỏ giới hạn ≤2 file,
+≤20 dòng — độ lớn chỉ hiển thị.) Chạy thử (24/11): ghi kế hoạch (--verify-out) để job KHÔNG có secret trong ci-triage.yml áp thay
 đổi (trừ file test) và chạy lại bước CI lỗi trong container; job report điền kết quả.
 Sửa test (25/11, thiết kế theo tài liệu): (1) chấm bằng test gốc (ImpossibleBench); (2) chỉ nhận sửa file test khi agent
 kết luận test lỗi thời, fault = "test" (Hao và cộng sự, ECOOP 2013); (3) test đã sửa phải đạt fail-to-pass: fail trên
@@ -44,8 +44,8 @@ VERIFY = "<!-- p3-verify -->"  # chỗ job chạy thử (ci-triage.yml, job repo
 
 # ---- chốt kiểm tra phạm vi (24/11/2026, ngưỡng tự đặt, người dùng duyệt): kiểm tra bằng code, không dùng LLM
 SCOPE_TOP_K = 3        # file sửa phải thuộc top-3 file nghi ngờ của agent hoặc thuộc phần PR đã đổi
-SCOPE_MAX_FILES = 2
-SCOPE_MAX_LINES = 20   # tổng số dòng thêm + xoá của mọi thay đổi
+# 26/11: BỎ chặn theo độ lớn (≤2 file, ≤20 dòng): ngưỡng tự đặt, chặn 18/30 bản sửa đúng ở bộ lỗi jsoup khó; bản sửa
+# thật của dev chỉ 44% nằm trong ≤2 file. Độ lớn chỉ còn được ghi trong bình luận cho người duyệt (size_info).
 FORBID = (".github/*", "*.yml", "*.yaml", "pom.xml", "*/pom.xml", "build.gradle*", "*/build.gradle*",
           "settings.gradle*", "gradle/*", "gradlew*", "mvnw*", ".mvn/*", "checkstyle*.xml", "*/checkstyle*.xml",
           "*suppressions*.xml", "spotbugs*.xml", "pmd*.xml", ".editorconfig")
@@ -246,21 +246,15 @@ def cheat_warnings(edits: list) -> list:
     return out
 
 
+def size_info(edits: list) -> tuple:
+    """(số file, số dòng thêm + xoá) — chỉ để hiển thị cho người duyệt, không dùng để chặn."""
+    return len(set(e["path"] for e in edits)), sum(len(r) + len(a) for r, a in map(edit_lines, edits))
+
+
 def static_rules(edits: list) -> list:
-    """Luật không cần kết quả chẩn đoán (chạy lại ở chế độ sửa): file cấm, giới hạn số file / dòng.
-    Trả về danh sách lý do loại (rỗng = qua)."""
-    why = []
-    for e in edits:
-        p = e["path"]
-        if any(fnmatch.fnmatch(p, g) for g in FORBID):
-            why.append(f"`{p}`: file workflow / cấu hình build hoặc lint — bot không được sửa")
-    files = list(dict.fromkeys(e["path"] for e in edits))
-    if len(files) > SCOPE_MAX_FILES:
-        why.append(f"sửa {len(files)} file (tối đa {SCOPE_MAX_FILES})")
-    n = sum(len(r) + len(a) for r, a in map(edit_lines, edits))
-    if n > SCOPE_MAX_LINES:
-        why.append(f"thêm/xoá {n} dòng (tối đa {SCOPE_MAX_LINES})")
-    return why
+    """Luật không cần kết quả chẩn đoán (chạy lại ở chế độ sửa): file cấm. Trả về danh sách lý do loại (rỗng = qua)."""
+    return [f"`{e['path']}`: file workflow / cấu hình build hoặc lint — bot không được sửa"
+            for e in edits if any(fnmatch.fnmatch(e["path"], g) for g in FORBID)]
 
 
 def scope_check(edits: list, ans: dict, diff_files) -> tuple:
@@ -324,7 +318,11 @@ def comment(o: dict, r: dict | None, who: tuple, team: dict, edits: list, n_sugg
     tldr = esc(a.get("root_cause", "").split(". ")[0].rstrip(".") + ".") if a.get("root_cause") else vi
     fix_edits = [e for e in edits if not is_test(e["path"])]  # sửa file test chỉ được gợi ý, không vào PR sửa
     can_pr = p["leaf"] in FIX_LEAVES and fix_edits and a.get("needs_code_change")
-    out = [MARK, "## 🔎 Phân tích lỗi CI", f"> **Tóm tắt:** {tldr}",
+    # 09/12: dòng ẩn cho báo cáo tháng (demo.learn monitor): dự đoán + phiên bản mô hình lúc bình luận
+    pred_mark = "<!-- p3-pred " + json.dumps({"run_id": o["run_id"], "leaf": p["leaf"], "p": round(p["p_leaf"] or 0, 3),
+                                              "answered": bool(mc["answered"]),
+                                              "model": (team.get("model") or {}).get("version", "v1")}) + " -->"
+    out = [MARK, pred_mark, "## 🔎 Phân tích lỗi CI", f"> **Tóm tắt:** {tldr}",
            "| | |\n|---|---|\n"
            f"| **Loại lỗi** | {vi} (`{p['leaf']}`) · {NAMES.get(p['l1'], p['l1'])} → {NAMES.get(p['l2'], p['l2'])} |\n"
            f"| **Độ tin cậy** | xác suất {p['p_leaf'] or 0:.2f} · {conf} |\n"
@@ -348,6 +346,9 @@ def comment(o: dict, r: dict | None, who: tuple, team: dict, edits: list, n_sugg
                     if plan["test_edits"] else [])
             out.append(f"### 🧪 Chạy thử bản sửa\n{VERIFY}\n⏳ Đang chạy lại bước `{esc(plan['step'])}` trên máy riêng "
                        f"không có secret: {'; '.join(what)}…\n{VERIFY}")
+        if edits and not rejected:
+            nf, nl = size_info(edits)
+            out.append(f"📏 Bản sửa: **{nf} file, {nl} dòng** thêm/xoá — bản sửa càng lớn càng cần xem kỹ.")
         if n_sugg:
             out.append(f"💡 Đã đặt **{n_sugg} gợi ý sửa** trực tiếp trên dòng code của PR — bấm *Apply suggestion* "
                        "ở tab *Files changed* để áp dụng.")

@@ -1,0 +1,127 @@
+<mxfile host="Electron">
+  <diagram id="hoc-lien-tuc" name="Luồng học liên tục">
+    <mxGraphModel dx="1338" dy="813" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1340" pageHeight="820" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="laneA" parent="1" style="swimlane;html=1;startSize=28;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;align=left;spacingLeft=8;" value="&lt;font face=&quot;Comic Sans MS&quot;&gt;&lt;b style=&quot;&quot;&gt;Mỗi lần CI lỗi trên PR&lt;/b&gt; — workflow ci-triage.yml&lt;/font&gt;" vertex="1">
+          <mxGeometry height="170" width="600" x="20" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="A1" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=12;" value="CI lỗi trên PR" vertex="1">
+          <mxGeometry height="60" width="120" x="40" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="A2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=12;" value="Mô hình phân loại loại lỗi + agent tìm nguyên nhân" vertex="1">
+          <mxGeometry height="80" width="185" x="185" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="A3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=12;" value="Bình luận trên PR:&lt;br&gt;Nguyên nhân và đề xuất sửa" vertex="1">
+          <mxGeometry height="80" width="200" x="400" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="laneB" parent="1" style="swimlane;html=1;startSize=28;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;align=left;spacingLeft=8;" value="&lt;font face=&quot;Comic Sans MS&quot;&gt;&lt;b&gt;Khi PR đóng&lt;/b&gt; — workflow ci-label.yml&lt;/font&gt;" vertex="1">
+          <mxGeometry height="170" width="680" x="640" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="B1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontSize=12;" value="Bot đăng bình luận&amp;nbsp;&lt;div&gt;yêu cầu xác nhận nhãn lỗi và&lt;/div&gt;&lt;div&gt;log bằng chứng&lt;/div&gt;" vertex="1">
+          <mxGeometry height="80" width="260" x="670" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="B2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontSize=12;" value="Dev có quyền ghi:&lt;br&gt;xác nhận hoặc sửa nhãn lỗi" vertex="1">
+          <mxGeometry height="80" width="210" x="980" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="laneC" parent="1" style="swimlane;html=1;startSize=28;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;align=left;spacingLeft=8;" value="&lt;font face=&quot;Comic Sans MS&quot;&gt;&lt;b&gt;Ngày 1 hằng tháng&lt;/b&gt;&amp;nbsp;— workflow ci-learn.yml&lt;/font&gt;" vertex="1">
+          <mxGeometry height="450" width="1300" x="20" y="270" as="geometry" />
+        </mxCell>
+        <mxCell id="C1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=12;" value="&lt;b&gt;1. Báo cáo tháng&lt;/b&gt;&amp;nbsp;&lt;b&gt;trên issue&lt;/b&gt;: số run bot đã xử lý, độ tin cậy, tỉ lệ bot đúng theo dev, các cặp loại lỗi hay nhầm." vertex="1">
+          <mxGeometry height="90" width="230" x="355" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="C2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=12;" value="&lt;b&gt;2. Tổng hợp nhãn và log trong tháng&lt;/b&gt;&lt;div&gt;&lt;b&gt;trước&lt;/b&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="90" width="250" x="625" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="D1" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" value="Có ít nhất 50 run mới đã có nhãn?" vertex="1">
+          <mxGeometry height="110" width="170" x="915" y="310" as="geometry" />
+        </mxCell>
+        <mxCell id="STOP" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;fontSize=12;" value="Chưa đủ dữ liệu -&amp;gt; Skip lần học lại này" vertex="1">
+          <mxGeometry height="60" width="175" x="1125" y="335" as="geometry" />
+        </mxCell>
+        <mxCell id="C3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=12;" value="&lt;b&gt;3. Học tiếp trên Kaggle GPU&lt;/b&gt;&amp;nbsp;từ mô hình đang dùng:&lt;br&gt;80% run mới + bộ đệm 10% run của mỗi tháng cũ (lấy đều theo loại lỗi)" vertex="1">
+          <mxGeometry height="100" width="240" x="880" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="C4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=12;" value="&lt;b&gt;4. So mô hình cũ và mới&lt;/b&gt;&amp;nbsp;&lt;div&gt;20% run mới -&amp;gt; Check cập nhật kiến thức mới&lt;/div&gt;&lt;div&gt;1.500 run cố định chưa từng học -&amp;gt; Check giữ kiến thức cũ&lt;/div&gt;" vertex="1">
+          <mxGeometry height="100" width="240" x="600" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="C5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=12;" value="&lt;b&gt;5. Mở PR &quot;Cập nhật mô hình vN → vN+1&quot;&lt;/b&gt;: Gồm bảng so sánh&amp;nbsp;&lt;div&gt;thông số mô hình cũ và mới&lt;/div&gt;" vertex="1">
+          <mxGeometry height="100" width="240" x="320" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="D2" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" value="Người duyệt merge PR?" vertex="1">
+          <mxGeometry height="110" width="170" x="75" y="465" as="geometry" />
+        </mxCell>
+        <mxCell id="NEW" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" value="&lt;b&gt;Bot dùng mô hình vN+1&lt;/b&gt; từ run lỗi tiếp theo (ghi trong .github/ci-triage.json)" vertex="1">
+          <mxGeometry height="80" width="230" x="45" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="KEEP" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;fontSize=12;" value="Giữ mô hình đang dùng (vN)" vertex="1">
+          <mxGeometry height="50" width="160" x="80" y="630" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="A1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;" target="A2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="A2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;" target="A3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="B1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;" target="B2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="A3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;dashed=1;fontSize=11;labelBackgroundColor=#ffffff;" target="C1" value="dự đoán đã ghi trong bình luận">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="500" y="240" />
+              <mxPoint x="470" y="240" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="B2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;dashed=1;fontSize=11;labelBackgroundColor=#ffffff;" target="C2" value="nhãn của dev gán">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1085" y="240" />
+              <mxPoint x="750" y="240" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="C1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;" target="C2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="C2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;" target="D1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="D1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;" target="STOP" value="Không">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="D1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;" target="C3" value="Có">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="C3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;" target="C4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" edge="1" parent="1" source="C4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;" target="C5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" edge="1" parent="1" source="C5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;" target="D2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" edge="1" parent="1" source="D2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;" target="NEW" value="Có">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" edge="1" parent="1" source="D2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;" target="KEEP" value="Không">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" edge="1" parent="1" source="NEW" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#82b366;strokeWidth=2;fontSize=11;labelBackgroundColor=#ffffff;" target="A2" value="mô hình mới">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="160" y="250" />
+              <mxPoint x="277" y="250" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="note" parent="1" style="text;html=1;whiteSpace=wrap;fontSize=11;fontColor=#333333;align=left;verticalAlign=top;" value="&lt;b&gt;Giá trị tự đặt / chọn theo tài liệu:&lt;/b&gt; 50 run = mức nhỏ nhất trong khoảng 50–1.000 mẫu mới mỗi lần cập nhật (Olewicki và cộng sự, ICSE-SEIP 2024); 7 ngày = 85% lỗi có commit làm CI xanh lại trong 7 ngày; bộ đệm 10% mỗi tháng cũ = giá trị bài đó dùng ở 6/8 dự án; giữ riêng 20% run mới (ít nhất 10, nhiều nhất 1.000) là giá trị tự đặt. Nhãn bộ quy tắc dùng khi sau 7 ngày không có dev kiểm tra." vertex="1">
+          <mxGeometry height="50" width="1300" x="20" y="730" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

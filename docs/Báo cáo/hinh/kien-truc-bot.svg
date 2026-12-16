@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="640" viewBox="0 0 1500 640">
+  <style>
+    text { font-family: Helvetica, Arial, sans-serif; font-size: 17px; fill: #111; }
+    .m { font-family: "Times New Roman", serif; font-style: italic; font-size: 19px; }
+    .s { font-size: 14px; }
+    .reg { font-size: 15px; font-style: italic; fill: #b85450; }
+    .halo { paint-order: stroke; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; }
+    .in { fill: #f5f5f5; stroke: #333; stroke-width: 1.2; }
+    .out { fill: #fff; stroke: #333; stroke-width: 1.2; }
+    .g { fill: #d5e8d4; stroke: #82b366; stroke-width: 1.5; }
+    .b { fill: #dae8fc; stroke: #6c8ebf; stroke-width: 1.5; }
+    .r { fill: #f8cecc; stroke: #b85450; stroke-width: 1.5; }
+    .o { fill: #ffe6cc; stroke: #d79b00; stroke-width: 1.5; }
+    .region { fill: #fbeceb; fill-opacity: .55; stroke: #b85450; stroke-width: 1.6; stroke-dasharray: 10 7; }
+    .wg { fill: none; stroke: #82b366; stroke-width: 3.2; }
+    .wb { fill: none; stroke: #6c8ebf; stroke-width: 3.2; }
+    .wr { fill: none; stroke: #ea9a96; stroke-width: 3.2; }
+    .wk { fill: none; stroke: #333; stroke-width: 1.8; }
+  </style>
+  <defs>
+    <marker id="hg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#82b366"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6c8ebf"/></marker>
+    <marker id="hr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ea9a96"/></marker>
+    <marker id="hk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+  </defs>
+  <rect width="1500" height="640" fill="#fff"/>
+
+  <!-- vùng không secret -->
+  <rect class="region" x="470" y="335" width="900" height="280" rx="14"/>
+  <text class="reg" x="1356" y="602" text-anchor="end">Môi trường không có secret</text>
+
+  <!-- đầu vào (chồng lớp) -->
+  <g>
+    <rect class="in" x="40" y="78" width="170" height="90"/><rect class="in" x="35" y="73" width="170" height="90"/><rect class="in" x="30" y="68" width="170" height="90"/>
+    <text x="115" y="119" text-anchor="middle">Log CI lỗi</text>
+  </g>
+  <g>
+    <rect class="in" x="40" y="232" width="170" height="90"/><rect class="in" x="35" y="227" width="170" height="90"/><rect class="in" x="30" y="222" width="170" height="90"/>
+    <text x="115" y="262" text-anchor="middle">Diff PR +</text><text x="115" y="286" text-anchor="middle">repo tại commit</text>
+  </g>
+  <g>
+    <rect class="in" x="40" y="540" width="170" height="90"/><rect class="in" x="35" y="535" width="170" height="90"/><rect class="in" x="30" y="530" width="170" height="90"/>
+    <text x="115" y="581" text-anchor="middle">Workflow</text>
+  </g>
+
+  <!-- hàng chính -->
+  <path class="wg" d="M210,113 H266" marker-end="url(#hg)"/>
+  <rect class="g" x="270" y="78" width="190" height="70" rx="12"/>
+  <text x="365" y="119" text-anchor="middle">Mô hình phân loại</text>
+
+  <path class="wg" d="M460,113 H576" marker-end="url(#hg)"/>
+  <text class="s halo" x="518" y="88" text-anchor="middle">loại lỗi và log</text><text class="s halo" x="518" y="105" text-anchor="middle">mô hình chú ý</text>
+
+  <rect class="b" x="580" y="78" width="190" height="70" rx="12"/>
+  <text x="675" y="119" text-anchor="middle">Claude Code</text>
+
+  <path class="wg" d="M770,113 H846" marker-end="url(#hg)"/>
+  <g>
+    <rect class="out" x="860" y="80" width="220" height="86"/><rect class="out" x="855" y="75" width="220" height="86"/><rect class="out" x="850" y="70" width="220" height="86"/>
+    <text x="960" y="106" text-anchor="middle">nguyên nhân, file,</text>
+    <text x="960" y="132" text-anchor="middle" class="s">bản sửa, lỗi ở code hay test</text>
+  </g>
+
+  <path class="wk" d="M1080,113 H1136" marker-end="url(#hk)"/>
+  <rect class="o" x="1140" y="78" width="170" height="70" rx="2"/>
+  <text x="1225" y="119" text-anchor="middle">Chốt phạm vi</text>
+
+  <path class="wk" d="M1310,113 H1373 Q1385,113 1385,101 V46" marker-end="url(#hk)"/>
+  <text x="1385" y="18" text-anchor="middle" class="s">Bình luận + gợi ý</text>
+  <text x="1385" y="36" text-anchor="middle" class="s">sửa trên PR</text>
+
+  <!-- diff + repo -> agent -->
+  <path class="wb" d="M210,267 H663 Q675,267 675,255 V152" marker-end="url(#hb)"/>
+  <text class="s halo" x="520" y="272" text-anchor="middle">đọc, tìm</text>
+
+  <!-- bản sửa đã qua chốt -> vùng chạy thử -->
+  <path class="wr" d="M1225,148 V288 Q1225,300 1213,300 H517 Q505,300 505,312 V385 Q505,397 517,397 H566" marker-end="url(#hr)"/>
+  <path class="wr" d="M505,397 V493 Q505,505 517,505 H566" marker-end="url(#hr)"/>
+  <text class="halo" x="880" y="306" text-anchor="middle">bản sửa đã qua chốt</text>
+
+  <rect class="r" x="570" y="365" width="210" height="64" rx="12"/>
+  <text x="675" y="392" text-anchor="middle">Chạy với test gốc</text><text x="675" y="416" text-anchor="middle" class="s">(code lỗi + phần sửa code)</text>
+  <rect class="r" x="570" y="470" width="210" height="70" rx="12"/>
+  <text x="675" y="499" text-anchor="middle">Chạy với test đã sửa</text><text x="675" y="523" text-anchor="middle" class="s">(code PR, code trước PR)</text>
+
+  <path class="wr" d="M780,397 H793 Q805,397 805,409 V428 Q805,440 817,440 H846" marker-end="url(#hr)"/>
+  <path class="wr" d="M780,505 H793 Q805,505 805,493 V472 Q805,460 817,460 H846" marker-end="url(#hr)"/>
+  <path class="wr" d="M210,575 H953 Q965,575 965,563 V484" marker-end="url(#hr)"/>
+
+  <rect class="out" x="850" y="420" width="230" height="60"/>
+  <text x="965" y="456" text-anchor="middle">Chạy lại bước lỗi</text>
+
+  <path class="wk" d="M1080,450 H1136" marker-end="url(#hk)"/>
+  <rect class="o" x="1140" y="415" width="170" height="70" rx="2"/>
+  <text x="1225" y="456" text-anchor="middle">Kết luận</text>
+  <path class="wk" d="M1310,450 H1373 Q1385,450 1385,438 V113"/>
+
+  <text class="s" x="1225" y="522" text-anchor="middle">Sửa test hợp lệ khi: pass trên code PR</text><text class="s" x="1225" y="541" text-anchor="middle">và fail trên code trước PR (Hình 2)</text>
+</svg>

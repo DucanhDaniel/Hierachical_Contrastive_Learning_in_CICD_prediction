@@ -211,7 +211,8 @@ class Predictor:
         if not x["chunks"]:
             return {**out, "error": "Không lấy được log của job lỗi. GitHub chỉ giữ log 90 ngày, "
                                      "hoặc lần chạy này không bị lỗi."}
-        fold = self.repo_fold.get(rec["repo"], self.default_fold)
+        # 09/12: weight một file (mô hình đã học lại, demo.learn) được học tiếp từ fold mặc định -> luôn dùng fold đó
+        fold = self.repo_fold.get(rec["repo"], self.default_fold) if "{fold}" in self.weights else self.default_fold
         out["fold"], out["seen_repo"] = fold, rec["repo"] in self.repo_fold
         out.update(self.infer(x, fold, mc))
         jobs = [j for j in failed_jobs(rec) if j.get("log")]

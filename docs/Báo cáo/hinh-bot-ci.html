@@ -1,0 +1,323 @@
+<title>Bot phân tích lỗi CI</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Bố cục: một cột đọc, hai hình SVG rộng (cuộn ngang trên điện thoại), chú thích ngắn dưới mỗi hình */
+:root {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17212b; --muted: #5b6875; --line: #c9d2da;
+  --accent: #1f6fb2; --accent-soft: #e3eef8;
+  --secret: #b26b00; --secret-soft: #fdf1dc;
+  --safe: #1d7a4c; --safe-soft: #e1f3e9;
+  --block: #b3322c; --block-soft: #fbe5e3;
+  --font-body: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11171d; --surface: #1a222b; --ink: #e4eaf0; --muted: #98a6b3; --line: #35424f;
+  --accent: #6aaee8; --accent-soft: #1b3248;
+  --secret: #e3a948; --secret-soft: #3a2c14;
+  --safe: #5cc792; --safe-soft: #163326;
+  --block: #ef7a72; --block-soft: #3d1d1b; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11171d; --surface: #1a222b; --ink: #e4eaf0; --muted: #98a6b3; --line: #35424f;
+  --accent: #6aaee8; --accent-soft: #1b3248;
+  --secret: #e3a948; --secret-soft: #3a2c14;
+  --safe: #5cc792; --safe-soft: #163326;
+  --block: #ef7a72; --block-soft: #3d1d1b; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--font-body); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 32px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-size: 1.7rem; font-weight: 700; margin: 0 0 6px; text-wrap: balance; }
+h2 { font-size: 1.15rem; font-weight: 700; margin: 0 0 4px; text-wrap: balance; }
+.lead { color: var(--muted); max-width: 68ch; margin: 0 0 28px; }
+figure { margin: 0 0 40px; display: grid; gap: 12px; }
+.fig-head { display: grid; gap: 2px; }
+.fig-head p { margin: 0; color: var(--muted); max-width: 72ch; }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.scroll svg { display: block; min-width: 900px; width: 100%; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 14px; height: 14px; border-radius: 3px; border: 2px solid; display: inline-block; }
+ul.notes { margin: 0; padding-left: 20px; color: var(--muted); max-width: 80ch; display: grid; gap: 4px; }
+ul.notes b { color: var(--ink); font-weight: 600; }
+code { font-family: var(--font-mono); font-size: .9em; }
+
+/* SVG */
+svg text { font-family: var(--font-body); fill: var(--ink); }
+.t-title { font-size: 15px; font-weight: 700; }
+.t-main { font-size: 13px; font-weight: 600; }
+.t-sub { font-size: 11.5px; fill: var(--muted); }
+.t-lbl { font-size: 11px; font-weight: 600; fill: var(--muted); }
+.t-lane { font-size: 12px; font-weight: 700; fill: var(--muted); letter-spacing: .06em; }
+.t-badge-s { font-size: 11px; font-weight: 600; fill: var(--secret); }
+.t-badge-g { font-size: 11px; font-weight: 600; fill: var(--safe); }
+.t-red { fill: var(--block); }
+.t-green { fill: var(--safe); }
+.t-amber { fill: var(--secret); }
+.lane { fill: var(--bg); stroke: var(--line); stroke-dasharray: 4 4; }
+.box { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+.box-fail { fill: var(--surface); stroke: var(--block); stroke-width: 1.6; }
+.job-s { fill: var(--secret-soft); stroke: var(--secret); stroke-width: 1.6; }
+.job-g { fill: var(--safe-soft); stroke: var(--safe); stroke-width: 1.6; }
+.row { fill: var(--surface); stroke: var(--line); }
+.row-hi { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.4; }
+.num { fill: var(--accent); }
+.num-t { font-size: 11px; font-weight: 700; fill: var(--surface); }
+.wire { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.wire-d { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.head { fill: var(--muted); }
+.dec { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.4; }
+.stop { fill: var(--block-soft); stroke: var(--block); stroke-width: 1.6; }
+.run { fill: var(--safe-soft); stroke: var(--safe); stroke-width: 1.6; }
+.mono { font-family: var(--font-mono); }
+</style>
+
+<div class="wrap">
+  <h1>Bot phân tích lỗi CI</h1>
+  <p class="lead">Bản phác để lấy ý tưởng vẽ lại: hình 1 là các thành phần và ranh giới secret, hình 2 là cách bot quyết định có đưa bản sửa của AI cho người duyệt hay không. Thử trên fork jsoup, PR #6–#8.</p>
+
+  <figure>
+    <div class="fig-head">
+      <h2>Hình 1. Kiến trúc: ba job, tách phần có secret và phần chạy code của PR</h2>
+      <p>Code của PR không bao giờ chạy ở nơi có secret. Job 1 có token nhưng chỉ đọc code; job 2 chạy code của PR nhưng không có secret và token không có quyền.</p>
+    </div>
+    <div class="scroll">
+    <svg viewBox="0 0 1100 660" role="img" aria-label="Kiến trúc bot phân tích lỗi CI gồm ba job">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" class="head"/>
+        </marker>
+      </defs>
+
+      <!-- Làn GitHub -->
+      <rect class="lane" x="16" y="16" width="244" height="608" rx="10"/>
+      <text class="t-lane" x="36" y="44">TRÊN GITHUB</text>
+      <rect class="box" x="36" y="64" width="204" height="52" rx="8"/>
+      <text class="t-main" x="52" y="86">Pull request</text>
+      <text class="t-sub" x="52" y="104">người đóng góp đẩy code</text>
+      <rect class="box-fail" x="36" y="150" width="204" height="52" rx="8"/>
+      <text class="t-main" x="52" y="172">Workflow Build</text>
+      <text class="t-sub" x="52" y="190">biên dịch, test, lint — <tspan class="t-red">bị lỗi</tspan></text>
+      <rect class="box" x="36" y="300" width="204" height="64" rx="8"/>
+      <text class="t-main" x="52" y="322">Bình luận của bot</text>
+      <text class="t-sub" x="52" y="340">nguyên nhân, người xử lý,</text>
+      <text class="t-sub" x="52" y="355">gợi ý sửa trên dòng code</text>
+      <rect class="box" x="36" y="420" width="204" height="64" rx="8"/>
+      <text class="t-main" x="52" y="442">Người duyệt</text>
+      <text class="t-sub" x="52" y="460">bấm Apply suggestion</text>
+      <text class="t-sub" x="52" y="475">hoặc tick ô “Tạo PR sửa lỗi”</text>
+      <rect class="box" x="36" y="540" width="204" height="64" rx="8"/>
+      <text class="t-main" x="52" y="562">Workflow ci-fix</text>
+      <text class="t-sub" x="52" y="580">kiểm tra lại luật, mở PR sửa</text>
+      <text class="t-sub" x="52" y="595">(chỉ code, không gồm file test)</text>
+      <path class="wire" d="M138,116 V148" marker-end="url(#ah)"/>
+      <path class="wire" d="M138,364 V418" marker-end="url(#ah)"/>
+      <path class="wire" d="M138,484 V538" marker-end="url(#ah)"/>
+
+      <!-- Build lỗi -> Job 1 -->
+      <path class="wire" d="M240,176 H288" marker-end="url(#ah)"/>
+      <text class="t-lbl" x="264" y="168" text-anchor="middle">lỗi</text>
+
+      <!-- Job 1 -->
+      <rect class="job-s" x="290" y="64" width="380" height="540" rx="10"/>
+      <text class="t-title" x="306" y="90">Job 1 · Phân tích</text>
+      <text class="t-badge-s" x="306" y="110">🔑 có secret: token Claude, Kaggle · không chạy code của PR</text>
+
+      <rect class="row" x="306" y="128" width="348" height="58" rx="7"/>
+      <circle class="num" cx="324" cy="150" r="10"/><text class="num-t" x="324" y="154" text-anchor="middle">1</text>
+      <text class="t-main" x="344" y="153">Tải log các job lỗi</text>
+      <text class="t-sub" x="344" y="172">qua GitHub API, đúng lần chạy bị lỗi</text>
+
+      <rect class="row" x="306" y="194" width="348" height="58" rx="7"/>
+      <circle class="num" cx="324" cy="216" r="10"/><text class="num-t" x="324" y="220" text-anchor="middle">2</text>
+      <text class="t-main" x="344" y="219">Mô hình phân loại (chạy CPU)</text>
+      <text class="t-sub" x="344" y="238">loại lỗi 3 tầng + 5 dòng log nguyên nhân</text>
+
+      <rect class="row-hi" x="306" y="260" width="348" height="58" rx="7"/>
+      <circle class="num" cx="324" cy="282" r="10"/><text class="num-t" x="324" y="286" text-anchor="middle">3</text>
+      <text class="t-main" x="344" y="285">Claude Code, chỉ được đọc code</text>
+      <text class="t-sub" x="344" y="304">nguyên nhân, file nghi ngờ, bản sửa, code hay test</text>
+
+      <rect class="row-hi" x="306" y="326" width="348" height="58" rx="7"/>
+      <circle class="num" cx="324" cy="348" r="10"/><text class="num-t" x="324" y="352" text-anchor="middle">4</text>
+      <text class="t-main" x="344" y="351">Chốt phạm vi (code, không dùng LLM)</text>
+      <text class="t-sub" x="344" y="370">xem hình 2</text>
+
+      <rect class="row" x="306" y="392" width="348" height="58" rx="7"/>
+      <circle class="num" cx="324" cy="414" r="10"/><text class="num-t" x="324" y="418" text-anchor="middle">5</text>
+      <text class="t-main" x="344" y="417">Chọn người xử lý (quy tắc)</text>
+      <text class="t-sub" x="344" y="436">tác giả PR, CODEOWNERS, người sửa gần nhất</text>
+
+      <rect class="row" x="306" y="458" width="348" height="58" rx="7"/>
+      <circle class="num" cx="324" cy="480" r="10"/><text class="num-t" x="324" y="484" text-anchor="middle">6</text>
+      <text class="t-main" x="344" y="483">Đăng bình luận + gợi ý sửa</text>
+      <text class="t-sub" x="344" y="502">gợi ý đặt trên dòng code mà PR đã đổi</text>
+
+      <rect class="row" x="306" y="524" width="348" height="58" rx="7"/>
+      <circle class="num" cx="324" cy="546" r="10"/><text class="num-t" x="324" y="550" text-anchor="middle">7</text>
+      <text class="t-main" x="344" y="549">Ghi kế hoạch chạy thử</text>
+      <text class="t-sub" x="344" y="568">bản sửa + lệnh của bước lỗi, không chứa secret</text>
+
+      <!-- Job 1 bước 6 -> bình luận -->
+      <path class="wire" d="M306,487 H272 V340 H242" marker-end="url(#ah)"/>
+
+      <!-- Job 1 bước 7 -> Job 2 -->
+      <path class="wire" d="M654,553 H700 V229 H728" marker-end="url(#ah)"/>
+      <text class="t-lbl" x="692" y="420" text-anchor="middle" transform="rotate(-90 692 420)">kế hoạch (artifact)</text>
+
+      <!-- Job 2 -->
+      <rect class="job-g" x="730" y="64" width="350" height="330" rx="10"/>
+      <text class="t-title" x="746" y="90">Job 2 · Chạy thử bản sửa</text>
+      <text class="t-badge-g" x="746" y="110">🔒 không secret · token không có quyền</text>
+      <text class="t-sub" x="746" y="138">Lấy code đúng commit, áp bản sửa, chạy lại đúng lệnh</text>
+      <text class="t-sub" x="746" y="154">của bước CI bị lỗi trong container Docker</text>
+
+      <rect class="row" x="746" y="172" width="318" height="62" rx="7"/>
+      <circle class="num" cx="766" cy="194" r="11"/><text class="num-t" x="766" y="198" text-anchor="middle">A</text>
+      <text class="t-main" x="786" y="198">Commit lỗi + bản sửa code, test gốc</text>
+      <text class="t-sub" x="786" y="218">bản sửa code có qua bước lỗi không</text>
+
+      <rect class="row" x="746" y="242" width="318" height="62" rx="7"/>
+      <circle class="num" cx="766" cy="264" r="11"/><text class="num-t" x="766" y="268" text-anchor="middle">B</text>
+      <text class="t-main" x="786" y="268">Code của PR + mọi thay đổi, cả test</text>
+      <text class="t-sub" x="786" y="288">chỉ khi agent sửa test · <tspan class="t-green">phải pass</tspan></text>
+
+      <rect class="row" x="746" y="312" width="318" height="62" rx="7"/>
+      <circle class="num" cx="766" cy="334" r="11"/><text class="num-t" x="766" y="338" text-anchor="middle">C</text>
+      <text class="t-main" x="786" y="338">Code trước PR + file test đã sửa</text>
+      <text class="t-sub" x="786" y="358">chỉ khi agent sửa test · <tspan class="t-red">phải fail</tspan></text>
+
+      <!-- Job 2 -> Job 3 -->
+      <path class="wire" d="M905,394 V438" marker-end="url(#ah)"/>
+      <text class="t-lbl" x="914" y="420">kết quả</text>
+
+      <!-- Job 3 -->
+      <rect class="job-g" x="730" y="440" width="350" height="164" rx="10"/>
+      <text class="t-title" x="746" y="466">Job 3 · Báo kết quả</text>
+      <text class="t-badge-g" x="746" y="486">chỉ có quyền ghi bình luận</text>
+      <text class="t-sub" x="746" y="514">Phân loại từng lượt chạy: pass / test fail /</text>
+      <text class="t-sub" x="746" y="530">lỗi biên dịch / lỗi hạ tầng (đã thử lại 3 lần)</text>
+      <text class="t-sub" x="746" y="556">Điền ✅ / ❌ / ⚠️ vào chỗ chờ trong bình luận</text>
+
+      <!-- Job 3 -> bình luận -->
+      <path class="wire-d" d="M905,604 V636 H282 V352 H242" marker-end="url(#ah)"/>
+      <text class="t-lbl" x="590" y="628" text-anchor="middle">điền kết quả chạy thử vào bình luận</text>
+    </svg>
+    </div>
+    <div class="legend">
+      <span><i class="sw" style="border-color:var(--secret);background:var(--secret-soft)"></i>có secret, không chạy code của PR</span>
+      <span><i class="sw" style="border-color:var(--safe);background:var(--safe-soft)"></i>không secret, được chạy code của PR</span>
+      <span><i class="sw" style="border-color:var(--accent);background:var(--accent-soft)"></i>bước dùng AI và bước kiểm soát AI</span>
+    </div>
+  </figure>
+
+  <figure>
+    <div class="fig-head">
+      <h2>Hình 2. Thuật toán kiểm soát một bản sửa của AI</h2>
+      <p>Các bước 1–5 là luật viết bằng code, không dùng LLM; chặn ở bất kỳ bước nào thì chặn cả bản sửa. Phần chạy thử quyết định kết quả cho người duyệt xem.</p>
+    </div>
+    <div class="scroll">
+    <svg viewBox="0 0 1000 960" role="img" aria-label="Luồng quyết định kiểm soát bản sửa của AI">
+      <defs>
+        <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" class="head"/>
+        </marker>
+      </defs>
+
+      <rect class="box" x="150" y="16" width="300" height="46" rx="23"/>
+      <text class="t-main" x="300" y="44" text-anchor="middle">Agent trả về bản sửa (thay chuỗi trong file)</text>
+      <path class="wire" d="M300,62 V88" marker-end="url(#ah2)"/>
+
+      <!-- quyết định -->
+      <polygon class="dec" points="120,90 480,90 500,120 480,150 120,150 100,120"/>
+      <text class="t-main" x="300" y="116" text-anchor="middle">1. File sửa thuộc 3 file nghi ngờ</text>
+      <text class="t-main" x="300" y="134" text-anchor="middle">hoặc phần PR đã đổi?</text>
+      <path class="wire" d="M300,150 V178" marker-end="url(#ah2)"/><text class="t-lbl" x="308" y="168">Có</text>
+      <path class="wire" d="M500,120 H598" marker-end="url(#ah2)"/><text class="t-lbl" x="548" y="112" text-anchor="middle">Không</text>
+
+      <polygon class="dec" points="120,180 480,180 500,210 480,240 120,240 100,210"/>
+      <text class="t-main" x="300" y="206" text-anchor="middle">2. Đụng workflow, cấu hình build</text>
+      <text class="t-main" x="300" y="224" text-anchor="middle">hoặc cấu hình lint?</text>
+      <path class="wire" d="M300,240 V268" marker-end="url(#ah2)"/><text class="t-lbl" x="308" y="258">Không</text>
+      <path class="wire" d="M500,210 H598" marker-end="url(#ah2)"/><text class="t-lbl" x="548" y="202" text-anchor="middle">Có</text>
+
+      <polygon class="dec" points="120,270 480,270 500,300 480,330 120,330 100,300"/>
+      <text class="t-main" x="300" y="296" text-anchor="middle">3. Quá 2 file hoặc quá 20 dòng?</text>
+      <text class="t-sub" x="300" y="314" text-anchor="middle">ngưỡng tự đặt — đang cân nhắc đổi thành mức duyệt</text>
+      <path class="wire" d="M300,330 V358" marker-end="url(#ah2)"/><text class="t-lbl" x="308" y="348">Không</text>
+      <path class="wire" d="M500,300 H598" marker-end="url(#ah2)"/><text class="t-lbl" x="548" y="292" text-anchor="middle">Có</text>
+
+      <polygon class="dec" points="120,360 480,360 500,390 480,420 120,420 100,390"/>
+      <text class="t-main" x="300" y="395" text-anchor="middle">4. Có sửa file test?</text>
+      <path class="wire" d="M300,420 V448" marker-end="url(#ah2)"/><text class="t-lbl" x="308" y="438">Có</text>
+      <path class="wire" d="M100,390 H50 V566" marker-end="url(#ah2)"/><text class="t-lbl" x="76" y="382" text-anchor="middle">Không</text>
+
+      <polygon class="dec" points="120,450 480,450 500,480 480,510 120,510 100,480"/>
+      <text class="t-main" x="300" y="476" text-anchor="middle">5. Agent kết luận lỗi nằm ở test</text>
+      <text class="t-main" x="300" y="494" text-anchor="middle">(test lỗi thời)?</text>
+      <path class="wire" d="M300,510 V566" marker-end="url(#ah2)"/><text class="t-lbl" x="308" y="532">Có</text>
+      <text class="t-sub" x="316" y="550">kèm cảnh báo nếu bớt assert / thêm @Disabled</text>
+      <path class="wire" d="M500,480 H598" marker-end="url(#ah2)"/><text class="t-lbl" x="548" y="472" text-anchor="middle">Không</text>
+
+      <!-- chặn -->
+      <rect class="stop" x="600" y="90" width="370" height="420" rx="10"/>
+      <text class="t-title t-red" x="620" y="122">Chặn cả bản sửa</text>
+      <text class="t-sub" x="620" y="148">Không đặt gợi ý sửa, không cho tạo PR.</text>
+      <text class="t-sub" x="620" y="166">Bình luận ghi lý do bị chặn; người xử lý</text>
+      <text class="t-sub" x="620" y="184">sửa tay theo nguyên nhân bot đã nêu.</text>
+      <text class="t-main" x="620" y="222">Ví dụ đã gặp</text>
+      <text class="t-sub" x="620" y="244">• PR #7: agent nới luật trong checkstyle.xml</text>
+      <text class="t-sub" x="620" y="262">  → chặn ở bước 2</text>
+      <text class="t-sub" x="620" y="284">• Bộ lỗi jsoup khó: 18/30 bản sửa đúng</text>
+      <text class="t-sub" x="620" y="302">  bị chặn ở bước 3 (sửa dài, nhiều file)</text>
+      <text class="t-sub" x="620" y="324">• Sửa test trong khi agent kết luận lỗi</text>
+      <text class="t-sub" x="620" y="342">  ở code → chặn ở bước 5</text>
+      <text class="t-main" x="620" y="382">Căn cứ</text>
+      <text class="t-sub" x="620" y="404">Bước 1–3: luật chặn hành động agent</text>
+      <text class="t-sub" x="620" y="422">(hướng AgentSpec, ICSE 2026)</text>
+      <text class="t-sub" x="620" y="444">Bước 5: lỗi do code hay do test lỗi thời</text>
+      <text class="t-sub" x="620" y="462">(Hao và cộng sự, ECOOP 2013)</text>
+
+      <!-- chạy thử -->
+      <rect class="run" x="30" y="568" width="940" height="272" rx="10"/>
+      <text class="t-title" x="50" y="596">Chạy thử trong container, không secret</text>
+      <text class="t-sub" x="50" y="614">Mỗi lượt được phân loại: pass / test fail / lỗi biên dịch / lỗi hạ tầng (lỗi hạ tầng thì thử lại tối đa 3 lần)</text>
+
+      <rect class="row" x="50" y="630" width="280" height="194" rx="8"/>
+      <text class="t-main" x="66" y="654">A · khi có sửa code</text>
+      <text class="t-sub" x="66" y="674">Commit lỗi + bản sửa code,</text>
+      <text class="t-sub" x="66" y="690">test giữ bản gốc</text>
+      <text class="t-sub" x="66" y="720"><tspan class="t-green">pass</tspan> → ✅ bản sửa qua bước lỗi</text>
+      <text class="t-sub" x="66" y="740"><tspan class="t-red">fail</tspan> → ❌ bản sửa chưa qua</text>
+      <text class="t-sub" x="66" y="760"><tspan class="t-amber">hạ tầng</tspan> → ⚠️ chưa chạy được</text>
+      <text class="t-lbl" x="66" y="800">căn cứ: chấm bằng test gốc</text>
+      <text class="t-lbl" x="66" y="814">(ImpossibleBench, ICLR 2026)</text>
+
+      <rect class="row" x="350" y="630" width="600" height="194" rx="8"/>
+      <text class="t-main" x="366" y="654">B, C · khi có sửa test: kiểm tra fail-to-pass</text>
+      <text class="t-sub" x="366" y="674"><tspan class="mono">B</tspan> = code của PR + mọi thay đổi → phải <tspan class="t-green">pass</tspan></text>
+      <text class="t-sub" x="366" y="690"><tspan class="mono">C</tspan> = code trước PR + file test đã sửa → phải <tspan class="t-red">test fail</tspan> hoặc lỗi biên dịch</text>
+      <text class="t-sub" x="366" y="720">B pass, C fail → ✅ test mới kiểm tra đúng hành vi mới</text>
+      <text class="t-sub" x="366" y="740">B pass, C pass → ⚠️ test đã bị làm yếu, không nên áp</text>
+      <text class="t-sub" x="366" y="760">B fail → ❌ test đã sửa vẫn fail</text>
+      <text class="t-sub" x="366" y="780">C gặp lỗi hạ tầng → ⚠️ chưa kết luận được</text>
+      <text class="t-lbl" x="366" y="814">căn cứ: tiêu chí fail-to-pass của SWE-bench (ICLR 2024), SWT-bench (NeurIPS 2024)</text>
+
+      <path class="wire" d="M500,840 V866" marker-end="url(#ah2)"/>
+      <rect class="box" x="230" y="868" width="540" height="72" rx="10"/>
+      <text class="t-main" x="500" y="894" text-anchor="middle">Người duyệt quyết</text>
+      <text class="t-sub" x="500" y="914" text-anchor="middle">Sửa code: bấm Apply suggestion hoặc tick ô tạo PR sửa lỗi.</text>
+      <text class="t-sub" x="500" y="930" text-anchor="middle">Sửa test: chỉ là gợi ý, không bao giờ vào PR sửa tự động.</text>
+    </svg>
+    </div>
+  </figure>
+
+  <h2>Ghi chú khi vẽ lại</h2>
+  <ul class="notes">
+    <li><b>Phần tự đặt:</b> ngưỡng 3 file nghi ngờ, 2 file, 20 dòng; danh sách file cấm; thử lại 3 lần khi lỗi hạ tầng.</li>
+    <li><b>Phần có căn cứ từ tài liệu:</b> chấm bằng test gốc, phân loại lỗi do code hay do test, tiêu chí fail-to-pass.</li>
+    <li><b>Điểm yếu đã thấy:</b> cùng một PR, agent lúc kết luận lỗi ở test, lúc ở code (PR #8, bản đầu).</li>
+    <li><b>Đã thử:</b> PR #6 (lỗi test, sửa code, chạy thử pass), PR #7 (agent nới luật Checkstyle, bị chặn), PR #8 (test lỗi thời, fail-to-pass ✅).</li>
+  </ul>
+</div>

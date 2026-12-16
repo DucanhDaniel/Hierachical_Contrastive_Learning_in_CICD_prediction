@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1060" viewBox="0 0 1500 1060">
+  <style>
+    text { font-family: Helvetica, Arial, sans-serif; font-size: 16px; fill: #111; }
+    .s { font-size: 14px; }
+    .lbl { font-size: 14px; fill: #555; }
+    .note { font-size: 14px; fill: #555; }
+    .reg { font-size: 15px; font-style: italic; fill: #b85450; }
+    .in { fill: #f5f5f5; stroke: #333; stroke-width: 1.2; }
+    .out { fill: #fff; stroke: #333; stroke-width: 1.4; }
+    .b { fill: #dae8fc; stroke: #6c8ebf; stroke-width: 1.5; }
+    .g { fill: #d5e8d4; stroke: #82b366; stroke-width: 1.5; }
+    .r { fill: #f8cecc; stroke: #b85450; stroke-width: 1.5; }
+    .o { fill: #ffe6cc; stroke: #d79b00; stroke-width: 1.5; }
+    .y { fill: #fff2cc; stroke: #d6b656; stroke-width: 1.5; }
+    .region { fill: #fbeceb; fill-opacity: .55; stroke: #b85450; stroke-width: 1.6; stroke-dasharray: 10 7; }
+    .wk { fill: none; stroke: #333; stroke-width: 1.8; }
+    .wr { fill: none; stroke: #ea9a96; stroke-width: 3; }
+  </style>
+  <defs>
+    <marker id="hk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+    <marker id="hr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ea9a96"/></marker>
+  </defs>
+  <rect width="1500" height="1060" fill="#fff"/>
+
+  <!-- chặn -->
+  <rect class="r" x="230" y="15" width="1220" height="48" rx="12"/>
+  <text x="840" y="45" text-anchor="middle">Chặn cả bản sửa → bình luận ghi lý do, người sửa tay</text>
+
+  <!-- đầu vào -->
+  <rect class="in" x="40" y="145" width="150" height="70"/><rect class="in" x="35" y="140" width="150" height="70"/><rect class="in" x="30" y="135" width="150" height="70"/>
+  <text x="105" y="165" text-anchor="middle">Bản sửa</text><text x="105" y="189" text-anchor="middle">của agent</text>
+  <path class="wk" d="M190,170 H226" marker-end="url(#hk)"/>
+
+  <!-- chốt 1: phạm vi -->
+  <polygon class="o" points="360,95 490,170 360,245 230,170"/>
+  <text x="360" y="153" text-anchor="middle">File sửa thuộc</text>
+  <text x="360" y="175" text-anchor="middle">3 file nghi ngờ hoặc</text>
+  <text x="360" y="197" text-anchor="middle">phần PR đã đổi?</text>
+  <path class="wr" d="M360,95 V67" marker-end="url(#hr)"/><text class="lbl" x="368" y="86">không</text>
+  <path class="wk" d="M490,170 H546" marker-end="url(#hk)"/><text class="lbl" x="518" y="160" text-anchor="middle">có</text>
+
+  <!-- chốt 2: file cấm -->
+  <polygon class="o" points="680,95 810,170 680,245 550,170"/>
+  <text x="680" y="165" text-anchor="middle">Không sửa</text>
+  <text x="680" y="187" text-anchor="middle">file cấm?</text>
+  <path class="wr" d="M680,95 V67" marker-end="url(#hr)"/><text class="lbl" x="688" y="86">không</text>
+  <path class="wk" d="M810,170 H866" marker-end="url(#hk)"/><text class="lbl" x="838" y="160" text-anchor="middle">có</text>
+
+  <!-- chốt 3: có sửa test -->
+  <polygon class="o" points="1000,95 1130,170 1000,245 870,170"/>
+  <text x="1000" y="165" text-anchor="middle">Có sửa</text>
+  <text x="1000" y="187" text-anchor="middle">file test?</text>
+  <path class="wk" d="M1130,170 H1186" marker-end="url(#hk)"/><text class="lbl" x="1158" y="160" text-anchor="middle">có</text>
+
+  <!-- kết luận của agent -->
+  <polygon class="b" points="1320,95 1450,170 1320,245 1190,170"/>
+  <text x="1320" y="165" text-anchor="middle">Agent kết luận</text>
+  <text x="1320" y="187" text-anchor="middle">lỗi nằm ở test?</text>
+  <path class="wr" d="M1320,95 V67" marker-end="url(#hr)"/><text class="lbl" x="1328" y="86">không</text>
+
+  <g transform="translate(0,60)">
+  <rect class="region" x="230" y="295" width="1220" height="605" rx="14"/>
+  <text class="reg" x="250" y="886">Môi trường không có secret</text>
+  <!-- nhánh sửa code: chấm bằng test gốc -->
+  <rect class="out" x="320" y="390" width="320" height="64" rx="4"/>
+  <text x="480" y="428" text-anchor="middle">Code lỗi của PR + phần sửa code</text>
+  <path class="wk" d="M480,454 V474" marker-end="url(#hk)"/>
+  <polygon class="o" points="480,478 570,530 480,582 390,530"/>
+  <text x="480" y="536" text-anchor="middle">Pass?</text>
+  <path class="wk" d="M570,530 H606" marker-end="url(#hk)"/><text class="lbl" x="588" y="520" text-anchor="middle">không</text>
+  <rect class="r" x="610" y="504" width="200" height="52" rx="12"/>
+  <text x="710" y="536" text-anchor="middle">Chưa hết lỗi</text>
+  <path class="wk" d="M480,582 V616" marker-end="url(#hk)"/><text class="lbl" x="488" y="603">có</text>
+  <rect class="g" x="330" y="620" width="300" height="52" rx="12"/>
+  <text x="480" y="652" text-anchor="middle">Bản sửa code làm hết lỗi</text>
+
+  <!-- nhánh sửa test: fail-to-pass -->
+  <rect class="out" x="840" y="390" width="320" height="64" rx="4"/>
+  <text x="1000" y="428" text-anchor="middle">Code lỗi của PR + mọi phần sửa</text>
+  <path class="wk" d="M1000,454 V474" marker-end="url(#hk)"/>
+  <polygon class="o" points="1000,478 1090,530 1000,582 910,530"/>
+  <text x="1000" y="536" text-anchor="middle">Pass?</text>
+  <path class="wk" d="M1090,530 H1176" marker-end="url(#hk)"/><text class="lbl" x="1133" y="520" text-anchor="middle">không</text>
+  <rect class="r" x="1180" y="504" width="250" height="52" rx="12"/>
+  <text x="1305" y="536" text-anchor="middle">Test đã sửa vẫn fail</text>
+  <path class="wk" d="M1000,582 V616" marker-end="url(#hk)"/><text class="lbl" x="1008" y="603">có</text>
+
+  <rect class="out" x="840" y="620" width="320" height="64" rx="4"/>
+  <text x="1000" y="658" text-anchor="middle">Code trước PR + test đã sửa</text>
+  <path class="wk" d="M1000,684 V704" marker-end="url(#hk)"/>
+  <polygon class="o" points="1000,708 1090,760 1000,812 910,760"/>
+  <text x="1000" y="766" text-anchor="middle">Fail?</text>
+  <path class="wk" d="M1090,760 H1176" marker-end="url(#hk)"/><text class="lbl" x="1133" y="750" text-anchor="middle">không</text>
+  <rect class="y" x="1180" y="734" width="250" height="52" rx="12"/>
+  <text x="1305" y="766" text-anchor="middle">Test đã bị làm yếu</text>
+  <path class="wk" d="M1000,812 V836" marker-end="url(#hk)"/><text class="lbl" x="1008" y="828">có</text>
+  <rect class="g" x="810" y="840" width="380" height="46" rx="12"/>
+  <text x="1000" y="869" text-anchor="middle">Test mới kiểm tra đúng hành vi mới</text>
+
+
+  <!-- ra -->
+  <path class="wk" d="M640,900 V926" marker-end="url(#hk)"/>
+  <rect class="in" x="330" y="930" width="620" height="48" rx="4"/>
+  <text x="640" y="960" text-anchor="middle">Ghi kết quả vào bình luận + gợi ý sửa trên PR → người duyệt quyết định</text>
+
+  <!-- chú thích -->
+  <polygon class="o" points="1010,940 1028,950 1010,960 992,950"/><text class="s" x="1038" y="955">chốt bằng code</text>
+  <polygon class="b" points="1170,940 1188,950 1170,960 1152,950"/><text class="s" x="1198" y="955">kết luận của agent</text>
+  <rect class="out" x="992" y="973" width="36" height="20" rx="3"/><text class="s" x="1038" y="988">lần chạy thử</text>
+  </g>
+  <!-- vào vùng chạy thử -->
+  <path class="wk" d="M1000,245 V278 Q1000,290 988,290 H492 Q480,290 480,302 V446" marker-end="url(#hk)"/>
+  <text class="lbl" x="1008" y="268">không</text>
+  <path class="wk" d="M1320,245 V308 Q1320,320 1308,320 H1092 Q1080,320 1080,332 V446" marker-end="url(#hk)"/>
+  <text class="lbl" x="1328" y="268">có</text>
+  <path class="wk" d="M1092,320 H572 Q560,320 560,332 V446" stroke-dasharray="7 5" marker-end="url(#hk)"/>
+  <text class="lbl" x="600" y="312">nếu sửa cả code</text>
+</svg>
