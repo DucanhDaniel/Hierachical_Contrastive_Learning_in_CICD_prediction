@@ -1,0 +1,57 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><title>Gán nhãn log CI</title>
+<style>
+:root{--bg:#fff;--fg:#1b1f24;--mut:#667;--line:#dde1e6;--hit:#b3261e;--on:#0b57d0;--ev:#fff1b8;--side:#f6f7f9}
+@media(prefers-color-scheme:dark){:root{--bg:#16181c;--fg:#e3e5e8;--mut:#98a0aa;--line:#31353b;--hit:#ff8a80;--on:#8ab4f8;--ev:#4d4312;--side:#1d2025}}
+*{box-sizing:border-box}body{margin:0;height:100vh;display:grid;grid-template-columns:1fr 390px;font:14px system-ui;background:var(--bg);color:var(--fg)}
+main{display:flex;flex-direction:column;min-width:0;min-height:0}header{padding:8px 12px;border-bottom:1px solid var(--line)}
+header small{color:var(--mut)}#log{flex:1;overflow:auto;position:relative;font:12px/18px ui-monospace,Consolas,monospace}
+#rows{position:absolute;left:0;min-width:100%}.r{height:18px;white-space:pre;cursor:pointer;padding-right:12px}.r:hover{background:var(--side)}
+.r i{display:inline-block;width:62px;text-align:right;padding-right:10px;color:var(--mut);font-style:normal;user-select:none}
+.h{color:var(--hit)}.e{background:var(--ev)!important}.f{outline:1px solid var(--on)}
+aside{border-left:1px solid var(--line);background:var(--side);padding:10px;overflow:auto}
+button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px;cursor:pointer}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:4px}.l{display:block;width:100%;text-align:left;font-size:12.5px}.l small{display:block;color:var(--mut);font-size:11px;line-height:13px}.l.on{border:2px solid var(--on)}.l.alt{border:2px dashed var(--on)}
+kbd{font:11px ui-monospace,monospace;border:1px solid var(--line);border-radius:3px;padding:0 4px}h4{margin:10px 0 2px;font-size:12px;color:var(--mut)}
+input[type=text],textarea{width:100%;font:inherit;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:6px;padding:5px}
+#hits{max-height:110px;overflow:auto;font:11px/16px ui-monospace,monospace}#hits div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.row{display:flex;gap:6px;margin:8px 0;align-items:center}.row>*{flex:1}#msg{color:var(--hit);min-height:18px}</style>
+<main><header><b id="t"></b> <small id="m"></small><div class="row" style="margin:6px 0 0"><input type="text" id="q" placeholder="Tìm trong log ( / ), Enter: kết quả kế"></div></header>
+<div id="log"><div id="rows"></div></div></main>
+<aside><div id="p"></div><div class="row"><button id="prev">← Trước</button><button id="next">Chưa gán kế →</button></div>
+<h4>Dòng có từ khoá lỗi (bấm để nhảy tới; <kbd>e</kbd> dòng kế)</h4><div id="hits"></div>
+<h4>Bấm vào dòng log để đánh dấu bằng chứng: <span id="ev"></span></h4><div id="labels"></div>
+<small>Shift + bấm nhãn: nhãn phụ, khi log hợp cả hai.</small>
+<div class="row"><label><input type="checkbox" id="unsure"> Không chắc (<kbd>u</kbd>)</label></div>
+<textarea id="note" rows="2" placeholder="Ghi chú (bắt buộc nếu chọn Khác)"></textarea>
+<div id="msg"></div><button id="save" class="l"><b>Lưu và sang log kế</b> <kbd>Enter</kbd></button></aside>
+<script>
+const L=[["Dự án",[["1","compile","Lỗi biên dịch, cú pháp, liên kết"],["2","testfailure","Test đơn vị, hoặc test không rõ loại"],["3","itestfailure","Test tích hợp, đầu-cuối, giao diện"],["4","quality","Lint, định dạng, phân tích tĩnh, độ phủ"],["5","dependency","Thư viện thiếu, xung đột, lệch phiên bản"],["6","buildconfig","Sai script hoặc cấu hình build"],["7","doc","Sinh hoặc kiểm tra tài liệu"],["8","license","Header hoặc chính sách giấy phép"],["9","compatibility","Vỡ tương thích API/ABI với bản trước"],["0","flaky","Log cho thấy test chập chờn"]]],
+["Môi trường CI",[["q","network","Mạng, tải về, dịch vụ ngoài, giới hạn truy cập"],["w","crash","Hết bộ nhớ/đĩa, quá giờ, runner hoặc công cụ chết"],["r","git","Checkout, submodule, merge, push"],["t","androidsdk","Android SDK, emulator"],["y","infra","Phần còn lại của môi trường: workflow, secret, container, công cụ thiếu"]]],
+["Khác",[["o","khac","Không hợp nhãn nào ở trên (ghi chú lại)"],["p","unclear","Đọc log không biết được nguyên nhân"]]]];
+const $=i=>document.getElementById(i),H=18;let items=[],lab={},k=0,lines=[],hits=[],hs=new Set,ev=new Set,cur=null,alt=null,foc=-1,t0=0,tok=0;
+$("labels").innerHTML=L.map(([g,a])=>`<h4>${g}</h4><div class="g">`+a.map(([c,l,d])=>`<button class="l" data-l="${l}"><kbd>${c}</kbd> <b>${l}</b><small>${d}</small></button>`).join("")+"</div>").join("");
+function draw(){const b=$("log"),a=Math.max(0,Math.floor(b.scrollTop/H)-20),z=Math.min(lines.length,a+Math.ceil(b.clientHeight/H)+40),f=document.createDocumentFragment();
+for(let i=a;i<z;i++){const d=document.createElement("div"),n=document.createElement("i");d.className="r"+(hs.has(i)?" h":"")+(ev.has(i+1)?" e":"")+(i==foc?" f":"");n.textContent=i+1;d.append(n,lines[i]);d.dataset.i=i;f.append(d)}
+const r=$("rows");r.replaceChildren(f);r.style.paddingTop=a*H+"px";r.style.height=lines.length*H+"px"}
+function side(){document.querySelectorAll("[data-l]").forEach(b=>{b.classList.toggle("on",b.dataset.l==cur);b.classList.toggle("alt",b.dataset.l==alt)});$("ev").textContent=[...ev].sort((a,b)=>a-b).join(", ")||"chưa có";
+$("p").textContent=`${k+1}/${items.length} · đã gán ${items.filter(x=>lab[x.id]).length}`}
+function jump(i){foc=i;$("log").scrollTop=Math.max(0,i*H-$("log").clientHeight/2);draw()}
+async function show(n){if(!items.length)return;k=(n+items.length)%items.length;const it=items[k],me=++tok;$("t").textContent=it.repo;
+$("m").textContent=[it.source,it.lang,it.workflow,it.job,it.failed_steps&&"bước fail: "+it.failed_steps.join(" | ")].filter(Boolean).join(" · ");
+const o=lab[it.id]||{};cur=o.label||null;alt=o.alt||null;ev=new Set(o.evidence||[]);$("note").value=o.note||"";$("unsure").checked=!!o.unsure;$("msg").textContent="";lines=["Đang tải…"];hits=[];hs=new Set;foc=-1;draw();side();$("hits").replaceChildren();
+const d=await(await fetch("/log?id="+encodeURIComponent(it.id))).json();if(me!=tok)return;lines=d.lines;hits=d.hits;hs=new Set(hits);
+$("hits").replaceChildren(...hits.map(i=>{const e=document.createElement("div");e.textContent=`${i+1} ${lines[i].trim()}`;e.onclick=()=>jump(i);return e}));$("hits").scrollTop=1e9;draw();$("log").scrollTop=1e9;draw();t0=Date.now()}
+function nextTodo(){for(let j=1;j<=items.length;j++){const n=(k+j)%items.length;if(!lab[items[n].id])return show(n)}side();$("msg").textContent="Đã gán hết các log hiện có."}
+function pick(l,second){if(second){if(l!=cur)alt=alt==l?null:l}else{cur=l;if(alt==l)alt=null}side()}
+async function save(){if(!cur)return $("msg").textContent="Chưa chọn nhãn.";if(cur=="khac"&&!$("note").value.trim())return $("msg").textContent="Chọn Khác thì cần ghi chú.";
+const b={id:items[k].id,label:cur,alt,unsure:$("unsure").checked,evidence:[...ev].sort((a,b)=>a-b),note:$("note").value.trim(),seconds:Math.round((Date.now()-t0)/1000)};
+try{const r=await fetch("/label",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});if(!r.ok)throw 0}catch(e){return $("msg").textContent="CHƯA LƯU ĐƯỢC: kiểm tra cửa sổ chạy lệnh serve."}
+lab[b.id]=b;nextTodo()}
+$("log").onscroll=draw;onresize=draw;$("rows").onclick=e=>{const r=e.target.closest(".r");if(!r)return;const n=+r.dataset.i+1;ev.has(n)?ev.delete(n):ev.add(n);draw();side()};
+$("labels").onclick=e=>{const b=e.target.closest("[data-l]");if(b){pick(b.dataset.l,e.shiftKey);b.blur()}};$("prev").onclick=()=>show(k-1);$("next").onclick=nextTodo;$("save").onclick=save;
+$("q").onkeydown=e=>{if(e.key=="Escape")e.target.blur();if(e.key!="Enter")return;const s=e.target.value.toLowerCase();if(!s)return;for(let j=1;j<=lines.length;j++){const i=(Math.max(foc,-1)+j)%lines.length;if(lines[i].toLowerCase().includes(s))return jump(i)}$("msg").textContent="Không tìm thấy."};
+onkeydown=e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName)&&e.target.type!="checkbox")return;if(e.ctrlKey||e.altKey||e.metaKey)return;if(e.key=="Enter"){e.preventDefault();return save()}
+if(e.key=="/"){e.preventDefault();return $("q").focus()}if(e.key=="e"&&hits.length)return jump(hits.find(i=>i>foc)??hits[0]);if(e.key=="u")return $("unsure").checked=!$("unsure").checked;
+if(e.key=="ArrowLeft")return show(k-1);if(e.key=="ArrowRight")return nextTodo();for(const[,a]of L)for(const[c,l]of a)if(c==e.key)pick(l)};
+fetch("/items").then(r=>r.json()).then(d=>{items=d.items;lab=d.labels;const n=items.findIndex(x=>!lab[x.id]);items.length?show(n<0?0:n):$("msg").textContent="Chưa có log: chạy lệnh sample trước."});
+</script></html>

@@ -5,6 +5,7 @@ nhân do mô hình trên Colab chọn (predict.agent_input), thay đổi của P
 Agent chỉ được đọc file / tìm chữ / tìm file (không chạy lệnh, không sửa file, không truy cập mạng); kho git của repo
 giữ lại ở data/demo_repos (lần sau không tải lại), file của commit lấy ra thư mục tạm và xoá sau khi xong. Chỉ dành cho chính người dùng tự chạy (gói Claude là gói cá nhân).
 """
+import base64
 import glob
 import json
 import os
@@ -12,6 +13,8 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
+
+from .lang import Msg
 
 WS = Path(os.environ.get("P3_AGENT_WS", r"D:\projects\project3\data\demo_ws"))  # đường dẫn ngắn: Windows giới hạn 260 ký tự
 CACHE = Path(os.environ.get("P3_REPO_CACHE", r"D:\projects\project3\data\demo_repos"))  # kho git giữ lại giữa các lần
@@ -75,6 +78,13 @@ def sh(cmd, cwd=None, timeout=900, **kw):
                           timeout=timeout, **kw)
 
 
+def auth() -> list:
+    """16/12: trên GitHub Actions, dùng token của job để tải được code của repo riêng tư."""
+    tok = os.environ.get("GITHUB_TOKEN") if os.environ.get("GITHUB_ACTIONS") else None
+    return ["-c", "http.extraheader=AUTHORIZATION: basic "
+            + base64.b64encode(f"x-access-token:{tok}".encode()).decode()] if tok else []
+
+
 def clone(repo: str, sha: str, ws: Path) -> None:
     """Code của repo tại đúng commit vào ws, KHÔNG có .git (agent không xem được lịch sử).
 
@@ -91,15 +101,26 @@ def clone(repo: str, sha: str, ws: Path) -> None:
         for a in (["init", "-q", "--bare"], ["remote", "add", "origin", f"https://github.com/{repo}.git"]):
             g(*a)
     if g("cat-file", "-e", f"{sha}^{{commit}}").returncode:  # commit chưa có trong kho -> tải
-        p = g("fetch", "-q", "--depth", "1", "origin", sha)
+        p = g(*auth(), "fetch", "-q", "--depth", "1", "origin", sha)
         if p.returncode:
             raise RuntimeError(f"git fetch {repo}@{sha[:10]}: {p.stderr[:300]}")
     p = sh(["git", "-c", "core.longpaths=true", f"--git-dir={git}", f"--work-tree={ws}", "read-tree", sha], cwd=ws)
-    if not p.returncode:
-        p = sh(["git", "-c", "core.longpaths=true", f"--git-dir={git}", f"--work-tree={ws}", "checkout-index", "-a",
-                "-f"], cwd=ws)
+    if not p.returncode:  # core.symlinks=false: liên kết trong repo thành file chữ, không trỏ được ra ngoài ws
+        p = sh(["git", "-c", "core.longpaths=true", "-c", "core.symlinks=false", f"--git-dir={git}", f"--work-tree={ws}",
+                "checkout-index", "-a", "-f"], cwd=ws)
     if p.returncode:
         raise RuntimeError(f"git checkout {repo}@{sha[:10]}: {p.stderr[:300]}")
+    strip_agent_config(ws)
+
+
+def strip_agent_config(ws: Path) -> None:
+    """16/12: bỏ cấu hình Claude Code nằm trong repo. `.claude/settings.json` có thể khai báo hook chạy lệnh trên máy đang
+    giữ token; nội dung này do người mở PR quyết định nên không được nạp."""
+    for p in [*ws.rglob(".claude"), *ws.rglob(".mcp.json")]:
+        if p.is_dir():
+            rm(p)
+        elif p.exists():
+            p.unlink()
 
 
 def cache_size() -> str:
@@ -189,11 +210,12 @@ def call(ws: Path, prompt: str, backend: str = None) -> dict:
            "--model", MODEL, "--tools", "Read,Grep,Glob", "--strict-mcp-config", "--setting-sources", "project",
            "--disable-slash-commands", "--no-session-persistence", "--max-turns", str(MAX_TURNS),
            "--max-budget-usd", str(MAX_USD)]
-    p = sh(cmd, cwd=ws, timeout=1800, input=prompt)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_TOKEN", "GITHUB_ACCESS_TOKEN", "GH_TOKEN"))}
+    p = sh(cmd, cwd=ws, timeout=1800, input=prompt, env=env)  # agent không cần token GitHub
     try:
         res = json.loads(p.stdout)
     except json.JSONDecodeError:
-        return {"error": f"Claude Code không trả JSON (mã {p.returncode}): {(p.stderr or p.stdout)[-400:]}"}
+        return {"error": Msg("Claude Code không trả JSON (mã {code}): {x}", code=p.returncode, x=(p.stderr or p.stdout)[-400:])}
     u = res.get("usage", {})
     out = {"answer": res.get("structured_output"), "turns": res.get("num_turns"),
            "in_tok": u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0)
@@ -207,10 +229,10 @@ def run(o: dict, prompt: str, gh) -> dict:
     """o: kết quả phân loại (cần repo, run_id, head_sha, event); prompt: predict.agent_input(o).
     -> {"answer": đầu ra theo SCHEMA hoặc None, "error", "seconds", "clone_seconds", "turns", "in_tok", "out_tok"}."""
     if not prompt:
-        return {"error": "Chưa có dòng nguyên nhân (Colab chưa nạp mô hình dòng nguyên nhân?)."}
+        return {"error": Msg("Chưa có dòng nguyên nhân (Colab chưa nạp mô hình dòng nguyên nhân?).")}
     repo, sha = o["repo"], o.get("head_sha")
     if not sha:
-        return {"error": "Không biết commit của lần chạy."}
+        return {"error": Msg("Không biết commit của lần chạy.")}
     ws = WS / str(o["run_id"])
     t0 = time.time()
     try:

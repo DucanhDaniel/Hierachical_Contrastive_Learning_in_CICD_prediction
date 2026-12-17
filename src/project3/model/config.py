@@ -1,4 +1,5 @@
 """Hằng số và đường dẫn dùng chung. Đường dẫn tương đối với gốc repo."""
+import os
 from pathlib import Path
 
 DATA = Path("data")
@@ -10,7 +11,7 @@ LOG_MODEL_OUT = RESULTS / "log_model"  # output Kaggle của model.train, mỗi 
 BASELINE_OUT = RESULTS / "log_baselines"
 LLM_OUT = RESULTS / "llm_baseline"
 
-ENCODER = "microsoft/unixcoder-base"
+ENCODER = os.environ.get("P3_ENCODER", "microsoft/unixcoder-base")  # bot phát hành: thư mục đã tải đúng phiên bản
 N_FOLDS = 5
 SEED = 20261018          # seed của baseline và TF-IDF (chọn run che 50%, SGD)
 MAX_RUN_CHARS = 30_000   # TF-IDF đọc 30.000 ký tự cuối của run
